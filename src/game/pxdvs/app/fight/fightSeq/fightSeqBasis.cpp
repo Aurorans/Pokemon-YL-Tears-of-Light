@@ -4273,13 +4273,17 @@ void WS_ATTACK_MESSAGE(void) {
     u32 xgFlags = ServerStatusFlag;
     if (PortXD_IsXG()) {
         xgFlags = PortXD_XG_fightSeqWazaDamageCalcHikaePokemon_1BC();
-        xg_WS_KIAIDAME_64(fightTargetGetPtrAsNowFightType(0x11, 0));
     }
     if (!(xgFlags & 0x600)) {
 #else
     if (!(ServerStatusFlag & 0x600)) {
 #endif
         p = fightTargetGetPtrAsNowFightType(0x11, 0);
+#ifndef __MWERKS__
+        if (PortXD_IsXG()) {
+            xg_WS_KIAIDAME_64(p);
+        }
+#endif
         u8* trainer = (u8*)fightFloorGetFightOutPokemonPtrToFightTrainerPtr(0, p);
         u8* ai1 = (u8*)fightTargetGetPtr(9, trainer, fightFloor_GetFightType(0));
         u8* ai2 = (u8*)fightTargetGetPtr(0xA, trainer, fightFloor_GetFightType(0));
@@ -4748,6 +4752,9 @@ void fightSeqWazaSeqSet(u8 arg, s32 flag) {
     if (fightWazaIsHit(waza) == 0) {
         fightOutPokemon_SetHitWazaDataId(defender, 0);
         fightOutPokemon_SetHitWazaZokuseiDataId(defender, 9);
+#ifndef __MWERKS__
+        if (arg != 0)
+#endif
         fightSeq_JumpWazaSeq(fightSeq_GetWazaSeqPtr_u8(1));
         return;
     }

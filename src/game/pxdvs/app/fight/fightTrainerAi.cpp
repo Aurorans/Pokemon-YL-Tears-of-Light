@@ -1874,7 +1874,7 @@ u8 fightTrainerAiDB_GetStrokeValue(PCARG(u8, u16) id);
             }                                                                                                  \
         }                                                                                                      \
         if (n_ == ai_allwaza_valid_work) {                                                                 \
-            sum = sum / ai_allwaza_valid_work;                                                                 \
+            sum = GC_DIVS(sum, ai_allwaza_valid_work);                                  \
         }                                                                                                      \
     }
 
@@ -3117,7 +3117,7 @@ u8 fightTrainerAiIsFightPokemonNokoriWazaPpHikui(FIGHT_TRAINER* t, FightPokemon*
     u8 nowPp = fightTrainerAiGetFightPokemonWazaNowPp(t, p, idx);
     u8 maxPp = fightTrainerAiGetFightPokemonWazaMaxPp(t, p, idx);
     u8 value = fightTrainerAiDB_GetWazaNokoriPpValue(ai);
-    s32 percent = nowPp * 100 / maxPp;
+    s32 percent = GC_DIVS(nowPp * 100, maxPp);
     u32 result = percent <= value;
     return result;
 }

@@ -244,6 +244,7 @@ struct tagPeopleWork {
 #ifndef __MWERKS__
 #include <stddef.h>
 #include <game/peoplework.h>
+#include <game/pcplayer2.h>
 static_assert(sizeof(tagPeopleWork) == sizeof(PeopleWorkLayout), "peoplework.h size");
 static_assert(offsetof(tagPeopleWork, points) == offsetof(PeopleWorkLayout, points), "peoplework.h points");
 static_assert(offsetof(tagPeopleWork, attachGroupID) == offsetof(PeopleWorkLayout, attachGroupID), "peoplework.h attach");
@@ -487,7 +488,11 @@ u32 getFollowerGrpID__4HeroFv(void*);
 #ifdef __MWERKS__
 u32 getFollowerResID__4HeroFv(void*);
 #endif
+#ifdef __MWERKS__
 void* heroGetFollower();
+#else
+s32 heroGetFollower();
+#endif
 u8 heroIsPlayerPeople(u32 groupID, u32 resID);
 void heroMoveDismissMember(u32);
 void heroMoveJoinMember(u32);
@@ -721,6 +726,11 @@ static bool _peopleSideStepCheck() {
     if (!heroGetFollower()) {
         return false;
     }
+#ifndef __MWERKS__
+    if (pcPlayerTwoMember() > 0 && heroGetFollower() == pcPlayerTwoMember()) {
+        return false;
+    }
+#endif
     peopleBiosGetPos(g_pHero, &heroPos);
     peopleBiosGetPos(g_pMana, &manaPos);
     peopleBiosGetRot(g_pHero, &heroRot);
@@ -2281,7 +2291,23 @@ void peopleSetPosXYZ(u32 groupID, u32 peopleID, f32 x, f32 y, f32 z) {
 bool peopleGazeCheck(u32 groupID, u32 peopleID, u32 targetGroupID, u32 targetPeopleID, f32 dist, f32 angle);
 
 bool peopleGazeHeroCheck(u32 groupID, u32 peopleID) {
+#ifndef __MWERKS__
+    if (peopleGazeCheck(groupID, peopleID, 0, 0x64, 3.0f, 30.0f)) {
+        if (pcPlayerTwoMember() > 0) {
+            PortXD_TriggeredBy = 0;
+        }
+        return true;
+    }
+    u32 g2;
+    u32 id2;
+    if (pcPlayerTwoResID(&g2, &id2) && peopleGazeCheck(groupID, peopleID, g2, id2, 3.0f, 30.0f)) {
+        PortXD_TriggeredBy = pcPlayerTwoMember();
+        return true;
+    }
+    return false;
+#else
     return peopleGazeCheck(groupID, peopleID, 0, 0x64, 3.0f, 30.0f);
+#endif
 }
 
 bool peopleGazeCheck(u32 groupID, u32 peopleID, u32 targetGroupID, u32 targetPeopleID, f32 dist, f32 angle) {
@@ -3813,6 +3839,11 @@ static bool _peopleAdjustPositionSub(tagPeopleWork* work, GSvec* pos, GSvec* sav
         } else {
             radius = peopleInfoBiosGetColBallSize(dc_peopleInfoBiosGetPtr);
         }
+#ifndef __MWERKS__
+        if (pcPlayerTwoIsPeople(work)) {
+            pcHeroMoveSetEventListP2(2, events, GScolsys2ThruGetEventID(&hiOld, &hiNew, radius, events));
+        } else
+#endif
         if (peopleBiosCheckFlag(work, 0x800) && work->peopleID == 0x64) {
             heroMoveSetEventList(2, events, GScolsys2ThruGetEventID(&hiOld, &hiNew, radius, events));
         }
@@ -3840,6 +3871,14 @@ static bool _peopleAdjustPositionSub(tagPeopleWork* work, GSvec* pos, GSvec* sav
                 newPos.y = hiOld.y;
             }
         }
+#ifndef __MWERKS__
+        if (pcPlayerTwoIsPeople(work)) {
+            pcHeroMoveSetEventListP2(1, events, GScolsys2ThruPassEventID(&hiOld, &newPos, events));
+            if (gimmickBoxIsPushBoxFloor()) {
+                newPos.y = hiOld.y;
+            }
+        } else
+#endif
         if (peopleBiosCheckFlag(work, 0x800) && work->peopleID == 0x64) {
             heroMoveSetEventList(1, events, GScolsys2ThruPassEventID(&hiOld, &newPos, events));
             if (gimmickBoxIsPushBoxFloor()) {

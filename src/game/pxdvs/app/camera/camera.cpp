@@ -2,6 +2,7 @@
 #include <game/pcret.h>
 #include "game/gc_fused.h"
 #include <game/gcptr.h>
+#include <game/pcplayer2.h>
 #include <game/pxdvs/app/floor/floorData.h>
 
 #pragma pool_strings off
@@ -854,6 +855,14 @@ static inline void _cameraRefreshTargetPos(CameraWork* work) {
         _GSmodel* model = (_GSmodel*)GSresGetResource(group, work->targetID);
         if (model != 0) {
             GSmodelGetPosition(model, &pCamWork->targetPos);
+#ifndef __MWERKS__
+            if (group == 0 && work->targetID == 0x64 && PortXD_FieldCameraTarget) {
+                GSvec p;
+                if (PortXD_FieldCameraTarget(&p)) {
+                    pCamWork->targetPos = p;
+                }
+            }
+#endif
             if (pCamWork->targetPart >= 0) {
                 GSpart* part = GSmodelGetPart(model, pCamWork->targetPart);
                 if (part != 0) {

@@ -240,4 +240,18 @@ struct GSgfxLayerData {
 #define LAYER_HW(l, T, off) (*(T)((u8*)(l)->hwState + ((off) - 0x30)))
 #define LAYER_CUR_PASS(l) ((u8*)&(l)->passes[(l)->curPass])
 #endif
+
+#ifdef __MWERKS__
+#define PC_LAYER_FIFO_SIZE(id, pass, size) (size)
+#else
+#ifdef __cplusplus
+extern "C" {
+#endif
+extern u32 (*PortXD_LayerFifoSize)(s32 layerId, s32 pass, u32 gcSize);
+u32 pcLayerFifoSize(s32 layerId, s32 pass, u32 gcSize);
+#ifdef __cplusplus
+}
+#endif
+#define PC_LAYER_FIFO_SIZE(id, pass, size) pcLayerFifoSize((s32)(id), (pass), (size))
+#endif
 #endif

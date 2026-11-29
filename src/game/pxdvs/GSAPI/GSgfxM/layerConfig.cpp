@@ -121,7 +121,8 @@ GSgfxLayerID GSgfxLayerConfig::Add(char* name, u32 width, u32 height, u32 count,
     GSgfxLayer* rel;
 
     if (layer != NULL) {
-        if (ROUND_UP_32(width) != layer->passes[0].size || ROUND_UP_32(height) != layer->passes[1].size ||
+        if (ROUND_UP_32(PC_LAYER_FIFO_SIZE(layer->id, 0, width)) != layer->passes[0].size ||
+            ROUND_UP_32(PC_LAYER_FIFO_SIZE(layer->id, 1, height)) != layer->passes[1].size ||
             ROUND_UP_32(count) != ((u32)((GSgfxLayerVec*)layer->matrixStack)->last - (u32)((GSgfxLayerVec*)layer->matrixStack)->first) / 0x30 + 1) {
             delete layer;
             layer = NULL;

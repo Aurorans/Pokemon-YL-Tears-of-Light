@@ -434,7 +434,7 @@ FightTrainer* fightSide_GetFightTrainerPtr(FightSide* side, u16 index);
 void fightTrainerBallThrowEffect(FightTrainer* trainer, FightOutPokemon* fo, u8 mode);
 u8 fightTrainerCheckTrainerDataIdValid(u16 id, s32 allowNoAi);
 bool fightTrainerCheckValid(FightTrainer* trainer);
-void fightTrainerCreate(FightTrainer* trainer, Hero* src, u16 id, u32 controllerId, u32 seq);
+void fightTrainerCreate(FightTrainer* trainer, Hero* src, u16 id, u32 controllerId, PCARG(u32, GCuptr) seq);
 void fightTrainerCreateFightTrainerDataIdToHero(u16 id, s32 allowNoAi, Hero* hero, u16 encountId);
 GCuptr fightTrainerCreateSequence(u16 id);
 u8 fightTrainerDB_GetKindDataId(u16 id);

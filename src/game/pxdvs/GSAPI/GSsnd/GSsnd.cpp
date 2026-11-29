@@ -166,7 +166,7 @@ void* GSgappCreate(u32 a, u32 b, PCARG(u32, void*) c, void (*fn)());
 void GSgappSetName(void* gapp, const char* name);
 void GSgappTerminate(void* gapp);
 void* GSresGetResource(u32 a, u32 b);
-void* GSdvdOpen(GCuptr id);
+void* GSdvdOpen(PCARG(GCuptr, const char*) id);
 void GSdvdClose(void* f);
 s32 GSdvdRead(void* f, void* buf, u32 size, u32 offset);
 void GSfsysStreamSetLoopFlag(u32 a, u32 b, u8 flag);
@@ -1411,7 +1411,7 @@ static u8 _sndOpenWave(u32 id, u32 mode, u32 fileId, u32 offset, u32 res, u32 a,
     if (mode == 1) {
         samples = 0;
         sndSetSampleDataUploadCallback(_sndSetSampleDataUploadCallbackFunction, ARQGetChunkSize());
-        _SampleDataFileInfo = GSdvdOpen(fileId);
+        _SampleDataFileInfo = GSdvdOpen(PCARG(fileId, PC_PTR(const char*, fileId)));
         if (!_SampleDataFileInfo) {
             return 0;
         }

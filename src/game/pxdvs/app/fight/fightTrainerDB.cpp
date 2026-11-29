@@ -311,9 +311,9 @@ void fightTrainer_SetEnemyStoreWazaNum(FightTrainer* t, s16 id, u8 v) {
     }
 }
 
-void fightTrainer_SetSequencePtr(FightTrainer* t, u32 v) {
+void fightTrainer_SetSequencePtr(FightTrainer* t, PCARG(u32, GCuptr) v) {
     if (t == 0) return;
-    t->sequence = PC_PTR(Sequence*, v);
+    t->sequence = (Sequence*)v;
 }
 
 void fightTrainer_SetControllerId(FightTrainer* t, u8 v) {

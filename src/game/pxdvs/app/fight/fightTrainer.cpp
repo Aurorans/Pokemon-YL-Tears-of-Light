@@ -142,7 +142,7 @@ FightTrainerEnemyPokemon* fightTrainer_GetFightTrainerEnemyPokemonAryPtr(FightTr
 FightAction* fightTrainer_GetFightActionBuffPtr(FightTrainer* trainer);
 void fightTrainer_SetFightTrainerDataId(FightTrainer* trainer, u16 id);
 void fightTrainer_SetControllerId(FightTrainer* trainer, u8 id);
-void fightTrainer_SetSequencePtr(FightTrainer* trainer, u32 seq);
+void fightTrainer_SetSequencePtr(FightTrainer* trainer, PCARG(u32, GCuptr) seq);
 void fightTrainer_SetOkaneBai(FightTrainer* trainer, u8 value);
 void fightTrainer_SetKoban(FightTrainer* trainer, u32 value);
 void fightTrainer_SetNigeruCount(FightTrainer* trainer, u8 value);
@@ -1050,7 +1050,7 @@ void fightTrainerSetStatus(FightTrainer* trainer, u16 id, u16 kind, u16 arg, u32
         fightTrainer_SetControllerId((FightTrainer*)data, value);
         break;
     case 0x4c:
-        fightTrainer_SetSequencePtr((FightTrainer*)data, value);
+        fightTrainer_SetSequencePtr((FightTrainer*)data, PCARG(value, (GCuptr)PC_PTRV(value)));
         break;
     case 0x52:
         fightTrainer_SetEnemyNowhp1banhikuiFlag((FightTrainer*)data, id, value != 0);
@@ -1125,7 +1125,7 @@ void fightTrainerInitAry(FightTrainer* ary, u16 num) {
     }
 }
 
-void fightTrainerCreate(FightTrainer* trainer, Hero* src, u16 id, u32 controllerId, u32 seq) {
+void fightTrainerCreate(FightTrainer* trainer, Hero* src, u16 id, u32 controllerId, PCARG(u32, GCuptr) seq) {
     Hero* hero;
 
     if (trainer == 0) {

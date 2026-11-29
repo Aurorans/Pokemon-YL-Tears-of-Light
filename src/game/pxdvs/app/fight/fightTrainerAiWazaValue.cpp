@@ -223,7 +223,7 @@ s32 fightTrainerAiWazaValueDarkEnd(FIGHT_TRAINER* t, FightOutPokemon* self, u16 
     damage = hp * fightTrainerAiWazaDoWazaDamageFunc(t, self, waza, target, 1) / 100;
     hp = fightOutPokemonMaxHpWaruValue(self, 1);
     now = fightOutPokemonNowHpWaruValue(self, 2);
-    handle = fightTrainerAiAddValue(handle, (damage / (u16)(hp * now / 100) - 1) * fightTrainerGetStatus(0, 0x27d, 0x3e, 0));
+    handle = fightTrainerAiAddValue(handle, (GC_DIVS(damage, (u16)(hp * now / 100)) - 1) * fightTrainerGetStatus(0, 0x27d, 0x3e, 0));
     if (fightTrainerAiGetFightOutPokemonAbiCntAvd(t, target) <= 5) handle = fightTrainerAiAddValueByAddsubDataId(handle, t, 0x27e);
     return handle;
 }

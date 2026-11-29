@@ -1,4 +1,5 @@
 #include <dolphin/types.h>
+#include <game/pcsave.h>
 #include <game/gcptr.h>
 #include <game/statusval.h>
 #ifndef M2C_MACROS_H
@@ -283,6 +284,13 @@ static void _memcard_Encryption(void* data);
 
 extern "C" {
 
+#ifndef __MWERKS__
+extern "C" {
+void (*PortXD_SaveBegin)(void) = 0;
+void (*PortXD_SaveEnd)(void) = 0;
+}
+static u8 pcSaveActive = 0;
+#endif
 void memcardInitialize(void)
 {
     if (!_memcardInitializeFlag) {
@@ -336,6 +344,21 @@ void memcardSetupTask(s32 kind, s32 type, s32 arg)
         } while (!memcardGetTaskResult());
         memcardFinalizeTask();
     }
+#ifndef __MWERKS__
+    switch (kind) {
+    case 4:
+    case 8:
+    case 9:
+    case 10:
+    case 11:
+    case 13:
+        pcSaveActive = 1;
+        if (PortXD_SaveBegin) {
+            PortXD_SaveBegin();
+        }
+        break;
+    }
+#endif
     if (type == 0) {
         type = 2;
     }
@@ -419,6 +442,14 @@ void memcardFinalizeTask(void)
         _memcardStatusPtr->buf50 = 0;
     }
     _memcardStatusPtr->kind = 0;
+#ifndef __MWERKS__
+    if (pcSaveActive) {
+        pcSaveActive = 0;
+        if (PortXD_SaveEnd) {
+            PortXD_SaveEnd();
+        }
+    }
+#endif
 }
 }
 

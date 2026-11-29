@@ -3,6 +3,7 @@
 #include "game/gc_fused.h"
 #include <dolphin/types.h>
 #include <game/gcdata.h>
+#include <game/pcplayer2.h>
 
 #pragma peephole off
 #pragma pool_strings off
@@ -658,14 +659,30 @@ static u8 _floorFieldCameraCalculatePathParams(GSvec* target, f32* outHeight, f3
     return 1;
 }
 
+#ifndef __MWERKS__
+extern "C" f32 (*PortXD_FieldCameraPullBack)(f32 distance) = 0;
+#endif
 static void _floorFieldCameraSetParams(f32 height, f32 distance, f32 rotY, f32 fov) {
     cameraSetHeight(height);
+#ifndef __MWERKS__
+    if (PortXD_FieldCameraPullBack) {
+        f32 d = PortXD_FieldCameraPullBack(distance);
+        if (d > 0.0f) {
+            distance = d;
+        }
+    }
+#endif
     cameraSetDistance(distance);
     cameraSetRotY(rotY);
     cameraSetFov(fov);
 }
 
 static void _floorFieldCameraGetTargetPos(GSvec* pos) {
+#ifndef __MWERKS__
+    if (PortXD_FieldCameraTarget && PortXD_FieldCameraTarget(pos)) {
+        return;
+    }
+#endif
     void* model = GSresGetResource(0, 0x64);
     if (model != 0) {
         GSmodelGetPosition(model, pos);

@@ -942,6 +942,18 @@ static inline GSgfxLayer* findByName(const char* name) {
     return 0;
 }
 
+#ifndef __MWERKS__
+extern "C" {
+u32 (*PortXD_LayerFifoSize)(s32 layerId, s32 pass, u32 gcSize) = 0;
+u32 pcLayerFifoSize(s32 layerId, s32 pass, u32 gcSize) {
+    if (PortXD_LayerFifoSize == 0 || gcSize == 0) {
+        return gcSize;
+    }
+    u32 size = PortXD_LayerFifoSize(layerId, pass, gcSize);
+    return size != 0 ? size : gcSize;
+}
+}
+#endif
 GSgfxLayer::GSgfxLayer(GSgfxLayerID id, char* name, u32 w, u32 h, u32 depth, GSgfxLayerType type) {
     if (w == 0 && h == 0) {
         return;
@@ -964,8 +976,8 @@ GSgfxLayer::GSgfxLayer(GSgfxLayerID id, char* name, u32 w, u32 h, u32 depth, GSg
     }
     memcpy(this->name, name, len);
     this->name[len - 1] = 0;
-    CreateFifo((GSgfxLayerPass)0, w);
-    CreateFifo((GSgfxLayerPass)1, h);
+    CreateFifo((GSgfxLayerPass)0, PC_LAYER_FIFO_SIZE(id, 0, w));
+    CreateFifo((GSgfxLayerPass)1, PC_LAYER_FIFO_SIZE(id, 1, h));
     LoadHWState();
     GSgfx_GCInitState();
     memset(hwState, 0, (u32)((u8*)((GSgfxLayerData*)0)->dirty - (u8*)((GSgfxLayerData*)0)->hwState));

@@ -1,4 +1,5 @@
 #include <dolphin/types.h>
+#include <game/pcspare.h>
 
 typedef struct RareEntry {
     u16 id;
@@ -7,7 +8,7 @@ typedef struct RareEntry {
     u32 b;
 } RareEntry;
 
-RareEntry rare_pokemon_pkx_data[] = {
+RareEntry rare_pokemon_pkx_data[PC_SPARE_ROWS(35, PC_SPARE_SPECIES)] = {
     {0x3, {0}, 0x75C, 0x11811E00},
     {0x6, {0}, 0x75D, 0x11821E00},
     {0x9, {0}, 0x75E, 0x11831E00},
@@ -45,4 +46,6 @@ RareEntry rare_pokemon_pkx_data[] = {
     {0x19A, {0}, 0x77E, 0x11A31E00},
 };
 
-u32 rare_pokemon_pkx_data_number = sizeof(rare_pokemon_pkx_data) / sizeof(rare_pokemon_pkx_data[0]);
+PC_SPARE_CHECK(rare_pokemon_pkx_data, 35);
+
+u32 rare_pokemon_pkx_data_number = PC_SPARE_COUNT(rare_pokemon_pkx_data, 35);

@@ -4,6 +4,16 @@
 #include "game/gc_fused.h"
 #include <game/gcptr.h>
 #include <game/statusval.h>
+#include <game/pcplayer2.h>
+#ifdef __MWERKS__
+#define PC_P2_SKIP(i) 0
+#define PC_LEADER_PAD 1
+#else
+#define PC_P2_SKIP(i) ((s32)(i) == pcPlayerTwoMember())
+static s32 pcPadFor(s32 member);
+static s32 pcEventsBy = 0;
+#define PC_LEADER_PAD pcPadFor(heroMoveGetLeader())
+#endif
 struct Hero {
 public:
     static Hero* getHeroPtr();
@@ -432,6 +442,21 @@ static void actionFriendSet(Pokemon* pokemon, u16 value);
 static u16 getEquipItemEffect(u16 itemID);
 static s32 abs(s8 v);
 static void _getStickData(s8& a, s8& b, s8& c, s8& d);
+#ifdef __MWERKS__
+#define HM_ANALOG HeroMove.analog
+#define HM_ANALOG_INIT() HeroMove.analog.init()
+#else
+static s32 pcHeroMember = -1;
+static AnalogStickEmu pcAnalogMember[4];
+static HeroMoveEvent pcP2Events1[4];
+static HeroMoveEvent pcP2Events2[4];
+static s32 pcP2Count1 = 0;
+static s32 pcP2Count2 = 0;
+static AnalogStickEmu& pcAnalogFor();
+static void pcAnalogInitAll();
+#define HM_ANALOG pcAnalogFor()
+#define HM_ANALOG_INIT() pcAnalogInitAll()
+#endif
 static void _setStickData(s8 a, s8 b, s8 c, s8 d);
 static u8 isStoryMode();
 static void* _heroGetPeople(HEROMOVE_MEMBER member);
@@ -537,7 +562,7 @@ void heroMoveAllInit() {
     HeroMove.stepPool[1] = 0;
     HeroMove.stepPool[2] = 0;
     HeroMove.stepPool[3] = 0;
-    HeroMove.analog.init();
+    HM_ANALOG_INIT();
     FloorModuleInterface_clear(&_floorModuleHero);
     _floorModuleHero.enterFloor = _heroMoveInitialize;
     _floorModuleHero.exitFloor = _heroMoveFinalize;
@@ -563,7 +588,7 @@ static void initHeroMove() {
     HeroMove.members[0].leader = 0;
     HeroMove.lockFrame = 0;
     HeroMove.stickOverride = 0;
-    HeroMove.analog.init();
+    HM_ANALOG_INIT();
 }
 
 extern "C" {
@@ -623,7 +648,7 @@ s32 heroMoveInit(GSvec* pos, GSvec* rot) {
     HeroMove.eventCount2 = 0;
     HeroMove.eventCount3 = 0;
     HeroMove.lockFrame = 0;
-    HeroMove.analog.init();
+    HM_ANALOG_INIT();
     Hero* hero = Hero::getHeroPtr();
     u8 followerID = hero->getFollowerID();
     s32 level = hero->getFollowerModelLevel();
@@ -907,7 +932,7 @@ static void remakeFormation() {
     HeroMove.members[HeroMove.members[0].leader].formation = 0.0f;
     HeroMoveMember* m = HeroMove.members;
     for (int i = 0; i < 4; i++) {
-        if ((m->flags & 1) && HeroMove.members[0].leader != i) {
+        if ((m->flags & 1) && HeroMove.members[0].leader != i && !PC_P2_SKIP(i)) {
             m->formation = dist;
             dist += step;
         }
@@ -1006,9 +1031,17 @@ s32 heroMoveMain() {
     if (heroMoveCallStepCallbackAll()) {
         return 0;
     }
+#ifndef __MWERKS__
+    s32 pcPrevBy = PortXD_TriggeredBy;
+    PortXD_TriggeredBy = HeroMove.eventCount3 != 0 ? pcEventsBy : PortXD_TriggeredBy;
+#endif
     for (i = 0; i < HeroMove.eventCount3; i++) {
         handled += floorEventExecScript(3, HeroMove.events3[i].eventID);
     }
+#ifndef __MWERKS__
+    PortXD_TriggeredBy = pcPrevBy;
+    pcEventsBy = 0;
+#endif
     for (i = 0; i < HeroMove.eventCount2; i++) {
         handled += floorEventExecScript(2, HeroMove.events2[i].eventID);
     }
@@ -1018,11 +1051,26 @@ s32 heroMoveMain() {
     HeroMove.eventCount1 = 0;
     HeroMove.eventCount2 = 0;
     HeroMove.eventCount3 = 0;
+#ifndef __MWERKS__
+    if (pcP2Count1 + pcP2Count2 != 0 && pcPlayerTwoMember() > 0) {
+        s32 prevBy = PortXD_TriggeredBy;
+        PortXD_TriggeredBy = pcPlayerTwoMember();
+        for (i = 0; i < pcP2Count2; i++) {
+            handled += floorEventExecScript(2, pcP2Events2[i].eventID);
+        }
+        for (i = 0; i < pcP2Count1; i++) {
+            handled += floorEventExecScript(1, pcP2Events1[i].eventID);
+        }
+        PortXD_TriggeredBy = prevBy;
+    }
+    pcP2Count1 = 0;
+    pcP2Count2 = 0;
+#endif
     if (HeroMove.autoEvent[0] != 0) {
         return 0;
     }
     if (!gimmickBoxIsGimmickMoving() && handled == 0 && !peopleCheckFlag(group, id, 0x80000000)) {
-        if (GSinputButtonsPressed(1) & GSinputButtonsChanged(1) & 0x1C00) {
+        if (GSinputButtonsPressed(PC_LEADER_PAD) & GSinputButtonsChanged(PC_LEADER_PAD) & 0x1C00) {
             FloorBgmMask* mask = floorSound_getBgmMaskObj();
             if (mask != 0) {
                 mask->stopMask();
@@ -1030,11 +1078,32 @@ s32 heroMoveMain() {
             menuFieldMain(0);
             return 0;
         }
+#ifndef __MWERKS__
+        s32 p2 = pcPlayerTwoMember();
+        if (p2 > 0) {
+            s32 pad = pcPadFor(p2);
+            if (pad != PC_LEADER_PAD && (GSinputButtonsPressed(pad) & GSinputButtonsChanged(pad) & 0x1C00)) {
+                FloorBgmMask* mask = floorSound_getBgmMaskObj();
+                if (mask != 0) {
+                    mask->stopMask();
+                }
+                s32 prevBy = PortXD_TriggeredBy;
+                PortXD_TriggeredBy = p2;
+                menuFieldMain(0);
+                PortXD_TriggeredBy = prevBy;
+                return 0;
+            }
+        }
+#endif
     }
     if ((u32)(pokecoloFrameCounter - HeroMove.frameCounter) > 5) {
-        HeroMove.analog.init();
+        HM_ANALOG_INIT();
     }
+#ifdef __MWERKS__
     f32 moved = moveLeader(heroMoveGetLeader());
+#else
+    f32 moved = PortXD_HeroMoveRunMember(heroMoveGetLeader());
+#endif
     procStep(heroMoveGetLeader());
     proc1Step(moved);
     return 0;
@@ -1042,11 +1111,77 @@ s32 heroMoveMain() {
 }
 
 static f32 moveLeader(HEROMOVE_MEMBER member) {
-    if ((GSinputButtonsPressed(1) & GSinputButtonsChanged(1) & 0x100) && updateChat(member)) {
+    if ((GSinputButtonsPressed(PC_HERO_PAD) & GSinputButtonsChanged(PC_HERO_PAD) & 0x100) && updateChat(member)) {
         return 0.0f;
     }
     return moveLeaderPosition(member);
 }
+
+#ifndef __MWERKS__
+extern "C" {
+s32 (*PortXD_HeroMemberPad)(s32 member) = 0;
+s32 (*PortXD_PlayerTwoMember)(void) = 0;
+s32 (*PortXD_FieldCameraTarget)(GSvec* out) = 0;
+s32 PortXD_TriggeredBy = 0;
+s32 pcHeroPad = 1;
+s32 pcPlayerTwoMember(void) {
+    s32 m = PortXD_PlayerTwoMember ? PortXD_PlayerTwoMember() : -1;
+    return (m >= 1 && m <= 3) ? m : -1;
+}
+f32 PortXD_HeroMoveRunMember(s32 member) {
+    if (member < 0 || member >= 4) {
+        return 0.0f;
+    }
+    s32 prev = pcHeroPad;
+    s32 prevMember = pcHeroMember;
+    pcHeroPad = pcPadFor(member);
+    pcHeroMember = member;
+    f32 moved = moveLeader((HEROMOVE_MEMBER)member);
+    pcHeroMember = prevMember;
+    pcHeroPad = prev;
+    return moved;
+}
+}
+static AnalogStickEmu& pcAnalogFor() {
+    if (pcHeroMember < 0 || pcHeroMember >= 4 || pcHeroMember == (s32)heroMoveGetLeader()) {
+        return HeroMove.analog;
+    }
+    return pcAnalogMember[pcHeroMember];
+}
+static void pcAnalogInitAll() {
+    HeroMove.analog.init();
+    for (int i = 0; i < 4; i++) {
+        pcAnalogMember[i].init();
+    }
+}
+extern "C" {
+s32 pcPlayerTwoIsPeople(void* peopleWork) {
+    s32 m = pcPlayerTwoMember();
+    return m > 0 && peopleWork != 0 && _heroGetPeople((HEROMOVE_MEMBER)m) == peopleWork;
+}
+s32 pcPlayerTwoResID(u32* group, u32* id) {
+    s32 m = pcPlayerTwoMember();
+    if (m <= 0) {
+        return 0;
+    }
+    getResID(group, id, (HEROMOVE_MEMBER)m);
+    return 1;
+}
+void pcHeroMoveSetEventListP2(u8 kind, void* src, s32 count) {
+    if (kind == 1) {
+        memcpy(pcP2Events1, src, 0xD0);
+        pcP2Count1 = count;
+    } else if (kind == 2) {
+        memcpy(pcP2Events2, src, 0xD0);
+        pcP2Count2 = count;
+    }
+}
+}
+static s32 pcPadFor(s32 member) {
+    s32 pad = PortXD_HeroMemberPad ? PortXD_HeroMemberPad(member) : 1;
+    return pad > 0 ? pad : 1;
+}
+#endif
 
 static f32 moveLeaderPosition(HEROMOVE_MEMBER member) {
     f32 dist;
@@ -1068,7 +1203,13 @@ static f32 moveLeaderPosition(HEROMOVE_MEMBER member) {
     } else {
         updateMotion(member, dist / dt);
     }
+#ifdef __MWERKS__
     updateLeaderLog();
+#else
+    if (!PC_P2_SKIP(member)) {
+        updateLeaderLog();
+    }
+#endif
     return dist;
 }
 
@@ -1147,7 +1288,7 @@ static void updateLeaderMovement(HEROMOVE_MEMBER member, f32* speed) {
 extern "C" {
 void heroMoveMoveParty() {
     for (int i = 0; i < 4; i++) {
-        if (heroMoveIsMember((HEROMOVE_MEMBER)i) && i != heroMoveGetLeader()) {
+        if (heroMoveIsMember((HEROMOVE_MEMBER)i) && i != heroMoveGetLeader() && !PC_P2_SKIP(i)) {
             moveParty((HEROMOVE_MEMBER)i);
         }
     }
@@ -1353,6 +1494,32 @@ s32 heroMoveCheckEvent(EventTri* out) {
     return result;
 }
 }
+#ifndef __MWERKS__
+extern "C" s32 heroMoveCheckEventMember(s32 member, void* out) {
+    u32 group;
+    u32 id;
+    if (member < 0 || member >= 4) {
+        return 0;
+    }
+    getResID(&group, &id, (HEROMOVE_MEMBER)member);
+    PeopleWork* people = peopleSearchID(peopleGetHumanID(group, id));
+    if (people == 0) {
+        return 0;
+    }
+    f32* pos = peopleBiosGetPosPtr(people);
+    f32* rot = peopleBiosGetRotPtr(people);
+    Vec3 start;
+    Vec3 end;
+    start.x = pos[0];
+    start.y = pos[1] + 5.0f;
+    start.z = pos[2];
+    end.x = 10.0f * (f32)sin(rot[1]);
+    end.y = 0.0f;
+    end.z = 10.0f * (f32)cos(rot[1]);
+    PSVECAdd(&start, &end, &end);
+    return GScolsys2CheckGetEventID(&start, &end, (EventTri*)out);
+}
+#endif
 
 static u8 updateChat(HEROMOVE_MEMBER member) {
     u32 group;
@@ -1365,7 +1532,14 @@ static u8 updateChat(HEROMOVE_MEMBER member) {
     target = peopleTalkCheck(group, id, 0.3f, 40.0f);
     if (target == 0) {
         HeroMoveEvent events[4];
+#ifdef __MWERKS__
         count = heroMoveCheckEvent((EventTri*)events);
+#else
+        count = heroMoveCheckEventMember(member, (EventTri*)events);
+        if (count != 0) {
+            pcEventsBy = member == heroMoveGetLeader() ? 0 : member;
+        }
+#endif
         heroMoveSetEventList(3, events, count);
         if (count != 0) {
             peopleRotateStop(0, 0x64);
@@ -1373,8 +1547,8 @@ static u8 updateChat(HEROMOVE_MEMBER member) {
         }
         return 0;
     }
-    GSinputResetLeftSmoothing(1, 0, 0);
-    GSinputResetRightSmoothing(1, 0, 0);
+    GSinputResetLeftSmoothing(PC_HERO_PAD, 0, 0);
+    GSinputResetRightSmoothing(PC_HERO_PAD, 0, 0);
     heroMoveInitEvent();
     Vec3 neck;
     peopleGetNeckPos(target->group, target->id, &neck);
@@ -1394,7 +1568,14 @@ static u8 updateChat(HEROMOVE_MEMBER member) {
         script = peopleGetTalkSctID(target->group, target->id);
         if (script != 0) {
             peopleWalkPauseTalkMode(target->group, target->id, 1);
+#ifndef __MWERKS__
+            s32 pcPrevBy = PortXD_TriggeredBy;
+            PortXD_TriggeredBy = member == heroMoveGetLeader() ? 0 : member;
+#endif
             floorExecScriptRes(script, target->group, target->id);
+#ifndef __MWERKS__
+            PortXD_TriggeredBy = pcPrevBy;
+#endif
             peopleWalkPauseTalkMode(target->group, target->id, 0);
             peopleTalkMsgEnd(target->group, target->id);
         }
@@ -1404,8 +1585,8 @@ static u8 updateChat(HEROMOVE_MEMBER member) {
         peopleUnblockMoveScript(peopleGetHumanID(target->group, target->id));
     }
     heroMoveTermEvent();
-    GSinputResetLeftSmoothing(1, 0, 0);
-    GSinputResetRightSmoothing(1, 0, 0);
+    GSinputResetLeftSmoothing(PC_HERO_PAD, 0, 0);
+    GSinputResetRightSmoothing(PC_HERO_PAD, 0, 0);
     return 1;
 }
 
@@ -1594,7 +1775,7 @@ void heroMoveTermEvent() {
             peopleSetFlagOff(group, id, 0x80000008);
         }
     }
-    HeroMove.analog.init();
+    HM_ANALOG_INIT();
     peopleRemoveNeckTarget(0, 0x64, 1.0f);
 }
 }
@@ -1719,7 +1900,7 @@ extern "C" {
 void heroMoveSetLockFrame(s32 frames) {
     if (frames >= 0) {
         HeroMove.lockFrame = frames;
-        HeroMove.analog.init();
+        HM_ANALOG_INIT();
     }
 }
 }
@@ -1743,7 +1924,7 @@ static void _heroMoveSlowStopFactor(f32 factor, bool moveParty_) {
     while (scale >= 0.0f) {
         if (moveParty_) {
             for (int i = 0; i < 4; i++) {
-                if (heroMoveIsMember((HEROMOVE_MEMBER)i) && i != heroMoveGetLeader()) {
+                if (heroMoveIsMember((HEROMOVE_MEMBER)i) && i != heroMoveGetLeader() && !PC_P2_SKIP(i)) {
                     updateMotion((HEROMOVE_MEMBER)i, moveParty((HEROMOVE_MEMBER)i));
                 }
             }
@@ -1860,8 +2041,8 @@ static s32 abs(s8 v) {
     return (s8)((sign ^ v) - sign);
 }
 
-static inline s8 _stickLX(s32 m) { return GSinputGetLeftStickXData(1, m); }
-static inline s8 _stickLY(s32 m) { return GSinputGetLeftStickYData(1, m); }
+static inline s8 _stickLX(s32 m) { return GSinputGetLeftStickXData(PC_HERO_PAD, m); }
+static inline s8 _stickLY(s32 m) { return GSinputGetLeftStickYData(PC_HERO_PAD, m); }
 static void _getStickData(s8& a, s8& b, s8& c, s8& d) {
     s8 lx;
     s8 ly;
@@ -1878,38 +2059,38 @@ static void _getStickData(s8& a, s8& b, s8& c, s8& d) {
         rx = _stickLX(0);
         ry = _stickLY(0);
         if (lx == 0 && ly == 0) {
-            if (GSinputButtonsPressed(1) & 8) {
+            if (GSinputButtonsPressed(PC_HERO_PAD) & 8) {
                 ly = -0x38;
             }
-            if (GSinputButtonsPressed(1) & 4) {
+            if (GSinputButtonsPressed(PC_HERO_PAD) & 4) {
                 ly = 0x38;
             }
-            if (GSinputButtonsPressed(1) & 1) {
+            if (GSinputButtonsPressed(PC_HERO_PAD) & 1) {
                 lx = -0x38;
             }
-            if (GSinputButtonsPressed(1) & 2) {
+            if (GSinputButtonsPressed(PC_HERO_PAD) & 2) {
                 lx = 0x38;
             }
             rx = lx;
             ry = ly;
         }
         if (cameraGetType() != 6 && cameraGetType() != 5 && lx == 0 && ly == 0 && rx == 0 && ry == 0) {
-            s8 x0 = GSinputGetRightStickXData(1, 1);
+            s8 x0 = GSinputGetRightStickXData(PC_HERO_PAD, 1);
             int t0 = x0 < 0 ? -x0 : x0;
             if (t0 < 0x10) {
                 x0 = 0;
             }
-            s8 y0 = GSinputGetRightStickYData(1, 1);
+            s8 y0 = GSinputGetRightStickYData(PC_HERO_PAD, 1);
             int t1 = y0 < 0 ? -y0 : y0;
             if (t1 < 0x10) {
                 y0 = 0;
             }
-            s8 x1 = GSinputGetRightStickXData(1, 0);
+            s8 x1 = GSinputGetRightStickXData(PC_HERO_PAD, 0);
             int t2 = x1 < 0 ? -x1 : x1;
             if (t2 < 0x10) {
                 x1 = 0;
             }
-            s8 y1 = GSinputGetRightStickYData(1, 0);
+            s8 y1 = GSinputGetRightStickYData(PC_HERO_PAD, 0);
             int t3 = y1 < 0 ? -y1 : y1;
             if (t3 < 0x10) {
                 y1 = 0;
@@ -1924,7 +2105,7 @@ static void _getStickData(s8& a, s8& b, s8& c, s8& d) {
     b = ly;
     c = rx;
     d = ry;
-    HeroMove.analog.calculate(a, b, c, d);
+    HM_ANALOG.calculate(a, b, c, d);
     if (gimmickBoxIsGimmickMoving()) {
         a = 0;
         b = 0;

@@ -436,7 +436,7 @@ u32 heroCheckValid(Hero* hero) {
     return heroGetStatus(hero, 0xB, 0) != 2;
 }
 
-void heroCreate(Hero* hero, u32 name, u8 sex) {
+void heroCreate(Hero* hero, PCARG(u32, GCuptr) name, u8 sex) {
     heroInit(hero);
     u32 rnd = heroCreateRnd();
     heroSetStatus(hero, 2, rnd);
