@@ -4,6 +4,10 @@
 #include <game/gcptr.h>
 #include <game/fightseqscript.h>
 #include <game/ppcops.h>
+#include <game/pcsafari.h>
+#ifndef __MWERKS__
+extern "C" void (*PortXD_SafariCatchRate)(void* target, u16 ball, u8* catchRate, u8* rate) = 0;
+#endif
 
 struct Pokemon;
 struct FightOutPokemon;
@@ -407,6 +411,11 @@ void WS_BALL_THROW(void) {
         break;
     }
 
+#ifndef __MWERKS__
+    if (PortXD_SafariCatchRate) {
+        PortXD_SafariCatchRate(target, ball, &catchRate, &rate);
+    }
+#endif
     if (ball == 1 || darkId == 1) {
         shakes = 4;
     } else {
@@ -421,8 +430,8 @@ void WS_BALL_THROW(void) {
         if (value >= 0xFF) {
             shakes = 4;
         } else {
-            u32 root = GC_F2U32(sqrt(0xFF0000 / value));
-            threshold = 0xFFFF0 / GC_F2U32(sqrt(root));
+            u32 root = GC_F2U32(sqrt(GC_DIVU(0xFF0000, value)));
+            threshold = GC_DIVU(0xFFFF0, GC_F2U32(sqrt(root)));
             for (shakes = 0; shakes < 4; shakes++) {
                 if ((u16)HSD_Rand() >= threshold) {
                     break;

@@ -1604,9 +1604,9 @@ s32 scriptPokemonTeachWazaIndex(s32 waza)
     {
         static const s8 rowToIndex[12] = {3, 5, 2, 7, 6, 4, 8, 0, 11, 9, 1, 10};
         s32 n = *wazaoshie_data_number;
-        for (s32 row = 0; row < n && row < 12; row++) {
+        for (s32 row = 0; row < n; row++) {
             if (wazaoshie_data[row].id == waza) {
-                return rowToIndex[row];
+                return row < 12 ? rowToIndex[row] : row;
             }
         }
         return -1;

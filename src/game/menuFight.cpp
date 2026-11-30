@@ -7,6 +7,7 @@
 #include "game/shared/menu_work.h"
 #include <game/menuwazastatus.h>
 #include <game/gcptr.h>
+#include <game/pcsafari.h>
 #ifndef __MWERKS__
 #include <stddef.h>
 #endif
@@ -1395,6 +1396,10 @@ static u16 _menuFightGetRightStickInfo(s32 port, bool update)
     return ret;
 }
 
+#ifndef __MWERKS__
+extern "C" u32 (*PortXD_FightMenuLabel)(u32 itemId, u32 msgId) = 0;
+extern "C" s32 (*PortXD_FightMenuDraw)(void* window, void* sprite, u32 spriteId) = 0;
+#endif
 s32 menuFightMainCtrl(tagWINDOW_WORK* window)
 {
     u8* d;
@@ -1435,6 +1440,17 @@ s32 menuFightMainCtrl(tagWINDOW_WORK* window)
             item->msgID = 0;
             menuItemBiosSetSelectFlag(window->menuID, 0x132, false);
         }
+#ifndef __MWERKS__
+        if (PortXD_FightMenuLabel) {
+            u32 lid;
+            for (lid = 0x12C; lid <= 0x13F; lid++) {
+                item = windowSearchItemID(window, lid);
+                if (item != 0) {
+                    item->msgID = PortXD_FightMenuLabel(lid, item->msgID);
+                }
+            }
+        }
+#endif
     }
     d = (u8*)windowGetAllocPtr(window);
     switch (menuGetCursorItemID(window->menuID)) {
@@ -1579,6 +1595,11 @@ s32 menuFightWazaButton(tagWINDOW_WORK* window)
 void menuFightDrawCmdMsg(tagWINDOW_WORK* window, tagSPRITE_WORK* sprite)
 {
     u32 msg = 0;
+#ifndef __MWERKS__
+    if (PortXD_FightMenuDraw && PortXD_FightMenuDraw(window, sprite, sprite->id) == 1) {
+        return;
+    }
+#endif
     switch (sprite->id) {
     case 0x137: {
         void* a = windowGetAllocPtr(window);
@@ -1809,6 +1830,11 @@ void menuFightDrawBall(tagWINDOW_WORK* window, tagSPRITE_WORK* sprite)
 {
     u16 key = 0;
     s32 n = -1;
+#ifndef __MWERKS__
+    if (PortXD_FightMenuDraw && PortXD_FightMenuDraw(window, sprite, sprite->id) == 1) {
+        return;
+    }
+#endif
     u8* work = (u8*)windowGetFreeWork(window);
     switch (sprite->id) {
     case 0xb1:

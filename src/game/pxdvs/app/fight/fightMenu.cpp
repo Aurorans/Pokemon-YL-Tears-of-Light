@@ -1,6 +1,13 @@
 #include <dolphin/types.h>
 #include <game/pcret.h>
 #include <game/gcptr.h>
+#include <game/pcsafari.h>
+#ifndef __MWERKS__
+extern "C" {
+s32 (*PortXD_FightMenuCommand)(void* trainer, void* outPokemon, u16 id, s32 top) = 0;
+s32 (*PortXD_StatusBoxVeto)(void* outPokemon) = 0;
+}
+#endif
 #include <game/gcdata.h>
 #include <game/statusval.h>
 
@@ -387,6 +394,11 @@ extern "C++" {
 static void _fightMenuFightOutPokemonOpenStatusMenuSub(FightOutPokemon* p, u16 id, bool flag, bool open, bool start)
 {
     MenuPokemonStatusArg status;
+#ifndef __MWERKS__
+    if (PortXD_StatusBoxVeto && PortXD_StatusBoxVeto(p) == 1) {
+        return;
+    }
+#endif
     u32 menuId = fightMenuGetFightOutPokemonPtrToStatusMenuId(p, id, open);
 
     fightOutPokemonToMenuPokemonStatus(p, &status);
@@ -861,6 +873,14 @@ static u8 _fightMenuFightTrainerGcHeroOpenMenuSubMain(FIGHT_TRAINER* trainer, Fi
     u8 result = 0;
     u8 check;
 
+#ifndef __MWERKS__
+    if (PortXD_FightMenuCommand) {
+        s32 r = PortXD_FightMenuCommand(trainer, p, id, top);
+        if (r >= 0) {
+            return (u8)r;
+        }
+    }
+#endif
     switch (top) {
     case 0:
         check = fightOutPokemonCheckFightActionWazaSelect(p, 1);

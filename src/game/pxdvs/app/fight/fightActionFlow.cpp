@@ -3,6 +3,16 @@
 #include <game/pcret.h>
 #include <game/pcillusion.h>
 #include <game/gcptr.h>
+#include <game/pcsafari.h>
+#ifndef __MWERKS__
+extern "C" {
+s32 (*PortXD_UseItemFlow)(void* action, void* outPokemon, u16 itemId) = 0;
+s32 (*PortXD_SkipShowTrainer)(void* trainer) = 0;
+}
+#define PC_SKIP_SHOW(t) (PortXD_SkipShowTrainer && PortXD_SkipShowTrainer(t) == 1)
+#else
+#define PC_SKIP_SHOW(t) 0
+#endif
 #include <game/statusval.h>
 #include <game/fightseqscript.h>
 #ifndef M2C_MACROS_H
@@ -952,6 +962,11 @@ u32 fightActionFlowFightTrainerUseItem(FightAction* action) {
     fightFloor_SetAttackPokemonPtr(0, actor);
     item = fightOutPokemon_GetFightItemPtr(actor);
     itemId = fightItem_GetItemDataId(item);
+#ifndef __MWERKS__
+    if (PortXD_UseItemFlow && PortXD_UseItemFlow(action, actor, itemId) == 1) {
+        return 1;
+    }
+#endif
     if (itemDB_GetKind(itemId) == 1) {
         target = fightTargetGetRelativeHostSideFightTargetIdToTragetPtr(fightItem_GetTargetDataId(item), type);
     } else {
@@ -1638,7 +1653,7 @@ s32 fightActionFlowKaisiNyuujouPokemon(FightAction* action) {
     } else {
         for (u32 i = 0; (u16)i < trainerNum; i++) {
             FIGHT_TRAINER* t = fightSideGetValidFightTrainerPtr(side, i);
-            if (t != NULL) {
+            if (t != NULL && !PC_SKIP_SHOW(t)) {
                 for (u32 j = 0; (u16)j < fopNum; j++) {
                     fop = fightTrainerGetValidFightOutPokemonPtr(t, j);
                     if (fop != NULL) break;
@@ -1655,7 +1670,7 @@ s32 fightActionFlowKaisiNyuujouPokemon(FightAction* action) {
         u16 k;
         for (k = 0; (u16)k < trainerNum; k++) {
             t = fightSideGetValidFightTrainerPtr(side, k);
-            if (t != NULL) {
+            if (t != NULL && !PC_SKIP_SHOW(t)) {
                 u16 wzxId = fightTrainerDB_GetSyoukaiWzxDataId(fightTrainer_GetFightTrainerDataId(t));
                 u8 doCount = fightTrainerGetDoFightOutFightOutPokemonCount((FightTrainer*)t);
                 for (u32 j = 0; (u16)j < fopNum; j++) {
@@ -1710,7 +1725,7 @@ s32 fightActionFlowKaisiNyuujouPokemon(FightAction* action) {
         fightMenuCloseMsg();
         for (u32 i = 0; (u16)i < trainerNum; i++) {
             FIGHT_TRAINER* t = fightSideGetValidFightTrainerPtr(side, i);
-            if (t != NULL) {
+            if (t != NULL && !PC_SKIP_SHOW(t)) {
                 for (u32 j = 0; (u16)j < fopNum; j++) {
                     fop = fightTrainerGetValidFightOutPokemonPtr(t, j);
                     if (fop != NULL) break;

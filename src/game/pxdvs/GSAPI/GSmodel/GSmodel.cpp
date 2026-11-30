@@ -6,6 +6,7 @@
 #include <game/gcptr.h>
 #include <game/gcdata.h>
 #include <game/gsmodelview.h>
+#include <game/pcmodelhook.h>
 
 #pragma pool_strings off
 
@@ -748,6 +749,9 @@ static void _modelPostUpdate(f32 dt) {
     GSgfxPerfbarCPUEntry(perf);
 }
 
+#ifndef __MWERKS__
+extern "C" void (*PortXD_ModelAfterAnim)(_GSmodel* model) = 0;
+#endif
 static void _modelPreUpdate(f32 dt) {
     u32 perf;
     _GSmodel* model;
@@ -779,6 +783,11 @@ static void _modelPreUpdate(f32 dt) {
         if (model->flags & 0x4000000) {
             modelApplyPartAnimMixes(model);
         }
+#ifndef __MWERKS__
+        if (PortXD_ModelAfterAnim && (model->flags & 2)) {
+            PortXD_ModelAfterAnim(model);
+        }
+#endif
     }
     modelShadowUpdate();
     GSgfxPerfbarCPUEntry(perf);

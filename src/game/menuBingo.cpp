@@ -124,6 +124,9 @@ public:
     u8 stateAt(u32 i);
     void setFlagAt(int i, u8 v);
     u8 flagAtP(u32 i);
+#ifndef __MWERKS__
+    u8 gcByte(s32 off);
+#endif
     bool canMove(int pos);
     void makeRandomSheet();
     void SetupSheet(u32 n);
@@ -158,6 +161,7 @@ u32 cBingo::MenuEpMsgIdx[2] = {0xDAEF, 0xDAF0};
 u32 cBingo::MenuBingoMsgIdx[2] = {0xDB34, 0xDB35};
 
 BingoPokemon cBingo::mPokemon[14];
+#ifdef __MWERKS__
 inline u8 cBingo::flagAtP(u32 i) {
     u32 off = i << 3;
     u8* p = (u8*)this;
@@ -177,6 +181,39 @@ inline u8 cBingo::flagAt(u32 i) {
     u32 off = i << 3;
     return ((u8*)this)[off + 10];
 }
+#else
+static_assert(sizeof(BingoPanel) == 8 && sizeof(BingoPokemon) == 0xC8, "menuBingo: the GameCube sizes");
+extern "C" void* savedataBiosGetSavedataBufferPtr(void);
+inline u8 cBingo::gcByte(s32 off) {
+    if (off >= 8 && off < 8 + 0x100) {
+        return ((u8*)panel)[off - 8];
+    }
+    if (off >= 0 && off < 4) {
+        u32 gcSave = save;
+        if (save != 0) {
+            gcSave = save - (u32)(uintptr_t)savedataBiosGetSavedataBufferPtr() + 0x80478D20u;
+        }
+        return (u8)(gcSave >> (24 - 8 * off));
+    }
+    if (off < 0 && off >= -(s32)sizeof(mPokemon)) {
+        u32 k = sizeof(mPokemon) + off;
+        u32 b = k % sizeof(BingoPokemon);
+        if (b >= 0xB8 && b < 0xBC) {
+            b ^= 1;
+        }
+        return ((u8*)&mPokemon[k / sizeof(BingoPokemon)])[b];
+    }
+    return 0;
+}
+inline u8 cBingo::flagAtP(u32 i) { return gcByte((s32)(i << 3) + 10); }
+inline void cBingo::setFlagAt(int i, u8 v) {
+    if ((u32)i < 32) {
+        ((u8*)panel)[(i << 3) + 2] = v;
+    }
+}
+inline u8 cBingo::stateAt(u32 i) { return gcByte((s32)(i << 3) + 8); }
+inline u8 cBingo::flagAt(u32 i) { return gcByte((s32)(i << 3) + 10); }
+#endif
 
 inline bool cBingo::lineDone(int line) {
     u32 k;

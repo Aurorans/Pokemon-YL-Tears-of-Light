@@ -2,6 +2,10 @@
 #include "game/portxd_xg.h"
 #include <game/fightfloor.h>
 #include <game/gcptr.h>
+#include <game/pcsafari.h>
+#ifndef __MWERKS__
+extern "C" s32 (*PortXD_TrainerSelectAction)(void* trainer, u32 side) = 0;
+#endif
 #include <game/ppcops.h>
 #include <game/pcret.h>
 #include <game/statusval.h>
@@ -2265,6 +2269,11 @@ u8 fightTrainerSelectFightAction(FightTrainer* trainer, u32 side) {
     aiId = fightTrainerDB_GetAiDataId(id);
     controllerId = fightTrainer_GetControllerId(trainer);
     if (aiId != 0 && controllerId == 0) {
+#ifndef __MWERKS__
+        if (PortXD_TrainerSelectAction && PortXD_TrainerSelectAction(trainer, side) == 1) {
+            return 1;
+        }
+#endif
         fightTrainerAiSelectFightAction(trainer, side);
     } else if (_fightTrainerGetHeroKind(id) == 0) {
         fightMenuFightTrainerGcHeroOpenMenu(trainer, side, 0);

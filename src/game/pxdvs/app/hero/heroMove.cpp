@@ -1122,6 +1122,7 @@ extern "C" {
 s32 (*PortXD_HeroMemberPad)(s32 member) = 0;
 s32 (*PortXD_PlayerTwoMember)(void) = 0;
 s32 (*PortXD_FieldCameraTarget)(GSvec* out) = 0;
+s32 (*PortXD_HeroStepLimit)(s32 member, GSvec* before, GSvec* after) = 0;
 s32 PortXD_TriggeredBy = 0;
 s32 pcHeroPad = 1;
 s32 pcPlayerTwoMember(void) {
@@ -1195,6 +1196,11 @@ static f32 moveLeaderPosition(HEROMOVE_MEMBER member) {
     getPos((GSvec*)&before, member);
     updateLeaderMovement(member, &speed);
     getPos((GSvec*)&after, member);
+#ifndef __MWERKS__
+    if (PortXD_HeroStepLimit && PortXD_HeroStepLimit((s32)member, (GSvec*)&before, (GSvec*)&after) == 1) {
+        setPos(member, (GSvec*)&after);
+    }
+#endif
     PSVECSubtract(&after, &before, &diff);
     getResID(&group, &id, member);
     dist = PSVECMag(&diff);

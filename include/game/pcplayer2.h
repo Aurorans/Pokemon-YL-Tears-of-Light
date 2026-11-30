@@ -12,6 +12,7 @@ extern "C" {
 extern s32 (*PortXD_HeroMemberPad)(s32 member);
 extern s32 (*PortXD_PlayerTwoMember)(void);
 extern s32 (*PortXD_FieldCameraTarget)(struct GSvec* out);
+extern s32 (*PortXD_HeroStepLimit)(s32 member, struct GSvec* before, struct GSvec* after);
 extern s32 PortXD_TriggeredBy;
 extern f32 (*PortXD_FieldCameraPullBack)(f32 distance);
 extern s32 pcHeroPad;
