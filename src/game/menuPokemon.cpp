@@ -1,5 +1,6 @@
 #include <dolphin/types.h>
 #include "game/gc_fused.h"
+#include "game/portxd_xg.h"
 #include <game/pcret.h>
 #include <game/gcdata.h>
 #include <game/gcptr.h>
@@ -1189,6 +1190,9 @@ void menuPokemonDrawItem(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
                 u8 tbl[12] = {7, 10, 2, 0, 5, 1, 4, 3, 6, 9, 11, 8};
 #ifndef __MWERKS__
                 waza = wazaoshie_data[_menuPokemon.itemSel < 12 ? tbl[_menuPokemon.itemSel] : _menuPokemon.itemSel].id;
+                if (PortXD_IsXG()) {
+                    waza = wazaoshie_data[_menuPokemon.itemSel].id;
+                }
 #else
                 waza = wazaoshie_data[tbl[_menuPokemon.itemSel]].id;
 #endif

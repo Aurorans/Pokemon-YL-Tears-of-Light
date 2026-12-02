@@ -11,6 +11,9 @@ extern "C" s32 (*PortXD_TrainerSelectAction)(void* trainer, u32 side) = 0;
 #include <game/statusval.h>
 #include <game/bingoData.h>
 #include <game/pxdvs/app/esaba/esabaData.h>
+#ifndef __MWERKS__
+#include <string.h>
+#endif
 
 #pragma auto_inline off
 
@@ -260,7 +263,9 @@ u16 fightEncountDataBiosGetDiskId(void* encount);
 u8 fightTrainerAiDB_GetPokemonDataOrderOutFlag(u16 id);
 void fightTrainerAiSortFirstSelectPokemonAry(FightTrainer* trainer, Hero* hero, Pokemon** ary, u16 num, u32 mode);
 void pokemonInit(Pokemon* pokemon);
+#ifdef __MWERKS__
 void* memcpy(void* dst, const void* src, u32 size);
+#endif
 void* savedataGetStatus(PCARG(u32, void*) a, u32 kind);
 Pokemon* heroBiosGetPokemonPtr(Hero* hero, u16 index);
 u8 pokemon_GetLevel(Pokemon* pokemon);
@@ -1437,6 +1442,9 @@ static void _fightTrainer_GetUnderTakerDarkPoke(u8* list, u8 count, u8 start, He
     u16 darkId;
     u8 used[2] = {0, 0};
     Pokemon pokemon;
+#ifndef __MWERKS__
+    memset(&pokemon, 0, sizeof(pokemon));
+#endif
 
     do {
         total += step;
@@ -1466,6 +1474,9 @@ static void _fightTrainer_GetUnderTakerDarkPoke(u8* list, u8 count, u8 start, He
 static void _fightTrainerCreateDeckUnderTaker(u16 id, Hero* hero, u16 encountId) {
     u8 list[0x80];
     Pokemon pokemon;
+#ifndef __MWERKS__
+    memset(&pokemon, 0, sizeof(pokemon));
+#endif
     u8 i;
     u32 deck;
     u16 trainerId;
@@ -1529,6 +1540,9 @@ static void _fightTrainerCreateDeckUnderTaker(u16 id, Hero* hero, u16 encountId)
 static void _fightTrainerCreateDeckUnderTakerInColosseum(u16 id, Hero* hero, u16 encountId) {
     u8 list[0x80];
     Pokemon pokemon;
+#ifndef __MWERKS__
+    memset(&pokemon, 0, sizeof(pokemon));
+#endif
     u32 deck;
     u16 trainerId;
     u16 ballId;
@@ -1599,6 +1613,9 @@ static void _fightTrainerCreateDeckBingo(u16 id, Hero* hero) {
     u32 rnd;
     u16 no;
     Pokemon pokemon;
+#ifndef __MWERKS__
+    memset(&pokemon, 0, sizeof(pokemon));
+#endif
     u16 waza;
     u8 tokusei;
     u8 hoseiVal;
@@ -1657,6 +1674,9 @@ static void _fightTrainerCreateDeckVirtual(u16 id, Hero* hero, u16 encountId) {
     u32 deck;
     u8 i;
     Pokemon pokemon;
+#ifndef __MWERKS__
+    memset(&pokemon, 0, sizeof(pokemon));
+#endif
     u16 pokemonId;
     void* encount;
     u16 darkId;
@@ -1701,6 +1721,9 @@ static void _fightTrainerCreateDeckWildPoke(u16 id, Hero* hero) {
     u8 minLevel;
     u16 levelRnd;
     Pokemon pokemon;
+#ifndef __MWERKS__
+    memset(&pokemon, 0, sizeof(pokemon));
+#endif
     u16 item0;
     u16 item1;
 

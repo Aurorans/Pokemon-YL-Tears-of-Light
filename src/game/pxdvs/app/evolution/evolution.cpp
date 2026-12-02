@@ -555,7 +555,11 @@ static s32 doWazaSequence(WORK* work, STEP step, int canSkip, FADE_CTRL fade) {
     if (step < 0 || step >= 5) {
         return 0;
     }
+#ifdef __MWERKS__
     seq = Sequence_GetWaza(StepSeqTbl[step].unk4 != 0 ? M2C_FIELD(work, Sequence **, 4) : M2C_FIELD(work, Sequence **, 0), StepSeqTbl[step].unk0, 4);
+#else
+    seq = Sequence_GetWaza((Sequence*)WORK_SEQ(work, StepSeqTbl[step].unk4 != 0 ? 1 : 0, GCuptr), StepSeqTbl[step].unk0, 4);
+#endif
     WazaSequence_Start(seq, 1);
     while (skipped == 0) {
         if (fade & 0xA) {

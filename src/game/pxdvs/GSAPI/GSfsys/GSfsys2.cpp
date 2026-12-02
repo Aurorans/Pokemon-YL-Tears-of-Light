@@ -1074,6 +1074,11 @@ static void _fsysBackgroundTaskCompressType(FsysBG* bg) {
     pos = bg->pos;
     dpos = bg->dpos;
     dest = (u8*)bg->res->data;
+#ifndef __MWERKS__
+    if (dest == 0 || bg->res->blockB == 0) {
+        return;
+    }
+#endif
     limit = bg->limit;
     blockSize = _fsysBlockByteSize;
     window = bg->window;

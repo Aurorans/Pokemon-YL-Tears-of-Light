@@ -7,6 +7,7 @@ extern "C" {
 #endif
 extern void (*PortXD_SaveBegin)(void);
 extern void (*PortXD_SaveEnd)(void);
+extern s32 (*PortXD_FieldMenuFree)(void);
 #ifdef __cplusplus
 }
 #endif

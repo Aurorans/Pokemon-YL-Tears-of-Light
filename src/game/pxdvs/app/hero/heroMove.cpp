@@ -5,6 +5,7 @@
 #include <game/gcptr.h>
 #include <game/statusval.h>
 #include <game/pcplayer2.h>
+#include <game/pcsave.h>
 #ifdef __MWERKS__
 #define PC_P2_SKIP(i) 0
 #define PC_LEADER_PAD 1
@@ -1094,6 +1095,9 @@ s32 heroMoveMain() {
                 return 0;
             }
         }
+        if (PortXD_FieldMenuFree && PortXD_FieldMenuFree() == 1) {
+            return 0;
+        }
 #endif
     }
     if ((u32)(pokecoloFrameCounter - HeroMove.frameCounter) > 5) {
@@ -1123,6 +1127,7 @@ s32 (*PortXD_HeroMemberPad)(s32 member) = 0;
 s32 (*PortXD_PlayerTwoMember)(void) = 0;
 s32 (*PortXD_FieldCameraTarget)(GSvec* out) = 0;
 s32 (*PortXD_HeroStepLimit)(s32 member, GSvec* before, GSvec* after) = 0;
+s32 (*PortXD_FieldMenuFree)(void) = 0;
 s32 PortXD_TriggeredBy = 0;
 s32 pcHeroPad = 1;
 s32 pcPlayerTwoMember(void) {
