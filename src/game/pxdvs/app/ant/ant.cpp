@@ -186,31 +186,36 @@ inline void CAnt::update() {
     if (isValid()) step();
 }
 
-static inline void antCompact() {
-    PokeDanceTbl* t = &_pokeDance;
+static inline void antCompact(bool cancelRequests) {
+    PokeDanceEntry* entries = _pokeDance.e;
+    if (cancelRequests) {
+        PokeDanceEntry* entry = entries;
+        for (int i = 0; i < 240; entry++, i++) {
+            if (i == _pokeDance.loading) continue;
+            if (entry->key == 0) continue;
+            if (entry->data != 0) continue;
+            entry->use = 0;
+        }
+    }
+    PokeDanceEntry* pending = &_pokeDance.e[_pokeDance.loading];
+    pending->use = 2;
     u32 n = 0;
-    int w = 0;
-    t->e[t->loading].use = 2;
-    for (u32 i = 0; i < 240; i++) {
-        PokeDanceEntry* s = &t->e[i];
-        if (s->key == 0) break;
-        if (s->use != 0) {
-            n++;
-            PokeDanceEntry* d = &_pokeDance.e[w++];
-            d->key = s->key;
-            d->data = s->data;
-            d->use = s->use;
-        } else if (s->data != 0) {
-            GSresFreeResource(0x825, s->key);
+    u32 i;
+    for (i = 0; i < 240; i++) {
+        if (entries[i].key == 0) break;
+        if (entries[i].use != 0) {
+            _pokeDance.e[n++] = entries[i];
+        } else if (entries[i].data != 0) {
+            GSresFreeResource(0x825, entries[i].key);
         }
     }
     for (; n < 240; n++) memset(&_pokeDance.e[n], 0, sizeof(PokeDanceEntry));
-    PokeDanceEntry* e = t->e;
-    for (int idx = 0; idx < 240; e++, idx++) {
+    PokeDanceEntry* e = entries;
+    for (u32 j = 0; j < 240; e++, j++) {
         if (e->key == 0) return;
         if (e->use == 2) {
             e->use = 1;
-            t->loading = idx;
+            _pokeDance.loading = j;
             return;
         }
     }
@@ -247,12 +252,12 @@ void dispTexture(GStexture* tex, f32 x, f32 y, int sx, int sy, int w, int h, GSg
     f32 u1 = u0 + (f32)w / (f32)tw;
     f32 v1 = v0 + (f32)h / (f32)th;
     if (scale != 1.0f) {
-        int hw = w / 2;
-        int hh = h / 2;
+        x += w / 2;
+        y += h / 2;
         w = (int)((f32)w * scale);
-        x = (x + (f32)hw) - (f32)(w / 2);
         h = (int)((f32)h * scale);
-        y = (y + (f32)hh) - (f32)(h / 2);
+        x -= w / 2;
+        y -= h / 2;
     }
     GSgfxSetupRenderAndSelect(GSgfxVFBuildTemp(0, 3, 0, 0, 1, 5, 1, 1, 4));
     if (alpha != 0xFF) {
@@ -268,25 +273,22 @@ void dispTexture(GStexture* tex, f32 x, f32 y, int sx, int sy, int w, int h, GSg
         GSgfxSetTUnitUserAlphaOp(0, 0, 0, 0, 1, 0);
     }
     GSprimSetBlendMode(1);
+    u8 r = col.r, g = col.g, b = col.b, a = col.a;
     s16 px = (s16)x;
     s16 py = (s16)y;
-    u8 r = col.r, g = col.g, b = col.b, a = col.a;
     GSgfxSelectTexture(0, tex);
     GSgfxSetPrimitiveType(0x98);
     GSgfxBeginSurface(4);
     GSgfxVertex2s16(px, py);
     GSgfxColor4u8(r, g, b, a);
     GSgfxTexCoord2f(u0, v0);
-    int qx = px;
-    qx += w;
-    GSgfxVertex2s16(qx, py);
+    GSgfxVertex2s16(px + w, py);
     GSgfxColor4u8(r, g, b, a);
     GSgfxTexCoord2f(u1, v0);
-    int qy = py + h;
-    GSgfxVertex2s16(px, qy);
+    GSgfxVertex2s16(px, py + h);
     GSgfxColor4u8(r, g, b, a);
     GSgfxTexCoord2f(u0, v1);
-    GSgfxVertex2s16(qx, qy);
+    GSgfxVertex2s16(px + w, py + h);
     GSgfxColor4u8(r, g, b, a);
     GSgfxTexCoord2f(u1, v1);
     GSgfxEndSurface();
@@ -325,8 +327,7 @@ static inline void cancelPending(PokeDanceTbl* t) {
 }
 
 void CAnt::allRequestCancel() {
-    cancelPending(&_pokeDance);
-    antCompact();
+    antCompact(true);
 }
 
 void CAnt::waitEndOfReading() {
@@ -361,7 +362,7 @@ void CAnt::systemUsecountReset() {
 }
 
 void CAnt::systemUnUseResourceRelease() {
-    antCompact();
+    antCompact(false);
 }
 
 void CAnt::init() {
@@ -439,6 +440,10 @@ void CAnt::setAnimation(s32 a) {
     if (isValid()) step();
 }
 
+static inline f32 antAbs(f32 value) {
+    return value < 0.0f ? -value : value;
+}
+
 void CAnt::draw(PocketVec<short> off) {
     if (key == 0 || hidden == 1) {
         return;
@@ -450,32 +455,32 @@ void CAnt::draw(PocketVec<short> off) {
         windowDrawSprite(p.x - 0x18, p.y - 0x18, 0, menuRelivehallPcBoxDefaultPokemonSprite, 0, 7);
         return;
     }
+    u8* sp;
     GSgfxColAu8 col;
     switch (colorMode) {
     case 1: {
-        f32 f = colorAnimationTimeDark - 0.5f;
         col = colorPurple;
-        if (f < 0.0f) f = -f;
-        col.a = (u8)(255.0f * ((0.76f * -((2.0f * f) - 1.0f)) + 0.16f));
+        f32 time = colorAnimationTimeDark;
+        f32 alpha = 1.0f - 2.0f * antAbs(time - 0.5f);
+        alpha = 0.76f * alpha + 0.16f;
+        col.a = (u8)(255.0f * alpha);
         break;
     }
     case 0:
         col = colorNone;
         break;
     case 2: {
-        f32 f = colorAnimationTimeReliveReady - 0.5f;
-        if (f < 0.0f) f = -f;
-        f32 kc776 = 2.0f;
-        f32 t = -((f * kc776) - 1.0f);
-        f32 u = 1.0f - t;
-        if (t > 0.5) {
-            col.a = (u8)(255.0f * t);
+        f32 time = colorAnimationTimeReliveReady;
+        f32 fade = 1.0f - 2.0f * antAbs(time - 0.5f);
+        f32 inv = 1.0f - fade;
+        if (fade > 0.5) {
+            col.a = (u8)(255.0f * fade);
         } else {
             col.a = 0x80;
         }
-        col.r = (u8)((f32)colorWhite.r * t + (f32)colorPurple.r * u);
-        col.g = (u8)((f32)colorWhite.g * t + (f32)colorPurple.g * u);
-        col.b = (u8)((f32)colorWhite.b * t + (f32)colorPurple.b * u);
+        col.r = (u8)((f32)colorWhite.r * fade + (f32)colorPurple.r * inv);
+        col.g = (u8)((f32)colorWhite.g * fade + (f32)colorPurple.g * inv);
+        col.b = (u8)((f32)colorWhite.b * fade + (f32)colorPurple.b * inv);
         break;
     }
     }
@@ -485,13 +490,11 @@ void CAnt::draw(PocketVec<short> off) {
     GStextureGetYsize(tex);
     r = (u8*)getRes();
     u8* tbl = r + GC_AT(u32, r, 4);
-    u8* sp;
-    u8* ent;
-    ent = tbl + frame * 4;
+    u8* ent = tbl + frame * 4;
     sp = tbl + GC_AT(u16, ent, 2);
     for (int i = 0; i < GC_AT(u16, ent, 0); i++) {
         AntSpritePart* s = (AntSpritePart*)sp;
-        dispTexture(tex, (f32)(p.x + (s->x + offX)), (f32)(p.y + (offY + s->y + 0x20)), s->u, s->v, s->w, s->h, col, scale, alpha);
+        dispTexture(tex, (f32)(p.x + offX + s->x), (f32)(p.y + offY + s->y + 0x20), s->u, s->v, s->w, s->h, col, scale, alpha);
         sp += 0x1C;
     }
 }

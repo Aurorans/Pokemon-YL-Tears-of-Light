@@ -120,28 +120,27 @@ extern "C" {
 
 static inline ColMesh * colObjMesh(ColObj * p) { return p->mesh; }
 
-bool GScolsys2SunArray(bool* hits, GSvec* start, GSvec* ends, u32 num) {
+static inline int getMdlSunArray(bool* hits, GSvec* start, GSvec* ends, u32 num, ColMesh* mesh, GSmtx mtx, GSmtx rot) {
+    GSvec normal;
+    GSvec verts[3];
+    return checkMeshArray(hits, start, ends, num, mesh, mtx, rot, &normal, verts);
+}
+
+static inline bool getSunArrayList(bool* hits, GSvec* start, GSvec* ends, u32 num) {
+    ColObj* obj;
+    ColMesh* mesh;
+    u32 i;
     bool found;
     CCDFileHead* head;
+    GSmtx mtx;
+    GSmtx rot;
+    bool enable;
     int result;
-    u32 i;
-    ColObj* obj;
 
-    if (GScolsys2GetCCDFileHead() == NULL) {
-        return false;
-    }
-    memset(hits, 0, num);
     found = false;
     head = GScolsys2GetCCDFileHead();
     obj = head->objs;
     for (i = 0; i < head->numObjs; i++, obj++) {
-        GSmtx rot;
-        GSmtx mtx;
-        bool enable;
-        GSvec normal;
-        GSvec verts[3];
-        ColMesh* mesh;
-
         GScolsys2GetObjEnable(i, &enable);
         if (!enable) {
             continue;
@@ -152,7 +151,7 @@ bool GScolsys2SunArray(bool* hits, GSvec* start, GSvec* ends, u32 num) {
         }
         GScolsys2GetObjMatrix(mtx, i);
         GScolsys2GetObjRotMatrix(rot, i);
-        result = checkMeshArray(hits, start, ends, num, mesh, mtx, rot, &normal, verts);
+        result = getMdlSunArray(hits, start, ends, num, mesh, mtx, rot);
         if (result < 0) {
             found = true;
             break;
@@ -164,32 +163,48 @@ bool GScolsys2SunArray(bool* hits, GSvec* start, GSvec* ends, u32 num) {
     return found;
 }
 
-bool GScolsys2Sun(GSvec* start, GSvec* end) {
-    CCDFileHead* head;
-    ColObj* obj;
-    u32 i;
-    GSvec dir;
-
+bool GScolsys2SunArray(bool* hits, GSvec* start, GSvec* ends, u32 num) {
     if (GScolsys2GetCCDFileHead() == NULL) {
         return false;
     }
-    if (PSVECDistance(end, start) <= 0.0f) {
-        return false;
+    memset(hits, 0, num);
+    return getSunArrayList(hits, start, ends, num);
+}
+
+static inline bool getMdlSun(GSvec* start, GSvec* end, GSvec* dir, ColMesh* mesh, GSmtx mtx, GSmtx rot) {
+    GSvec verts[3];
+    GSvec normal;
+    ColTri* tri;
+    u32 j;
+    s32 k;
+
+    tri = mesh->tris;
+    for (j = 0; j < mesh->numTris; j++, tri++) {
+        PSMTXMultVec(rot, GC_VEC3P(GSvec, &tri->normal), &normal);
+        for (k = 0; k < 3; k++) {
+            PSMTXMultVec(mtx, GC_VEC3P(GSvec, &tri->v[k]), &verts[k]);
+        }
+        if (checkSegTri(start, end, verts, &normal)) {
+            return true;
+        }
     }
+    return false;
+}
+
+static inline bool getSunList(GSvec* start, GSvec* end) {
+    ColObj* obj;
+    ColMesh* mesh;
+    u32 i;
+    CCDFileHead* head;
+    GSmtx mtx;
+    GSmtx rot;
+    GSvec dir;
+    bool enable;
+
     head = GScolsys2GetCCDFileHead();
     PSVECSubtract(end, start, &dir);
     obj = head->objs;
     for (i = 0; i < head->numObjs; i++, obj++) {
-        GSmtx rot;
-        u32 j;
-        GSmtx mtx;
-        bool enable;
-        GSvec normal;
-        GSvec verts[3];
-        ColTri* tri;
-        ColMesh* mesh;
-        bool hit;
-
         GScolsys2GetObjEnable(i, &enable);
         if (!enable) {
             continue;
@@ -200,25 +215,21 @@ bool GScolsys2Sun(GSvec* start, GSvec* end) {
         }
         GScolsys2GetObjMatrix(mtx, i);
         GScolsys2GetObjRotMatrix(rot, i);
-        tri = mesh->tris;
-        for (j = 0; j < mesh->numTris; j++, tri++) {
-            int k;
-            PSMTXMultVec(rot, GC_VEC3P(GSvec, &tri->normal), &normal);
-            for (k = 0; k < 3; k++) {
-                PSMTXMultVec(mtx, GC_VEC3P(GSvec, &tri->v[k]), &verts[k]);
-            }
-            if (checkSegTri(start, end, verts, &normal)) {
-                hit = true;
-                goto done;
-            }
-        }
-        hit = false;
-    done:
-        if (hit) {
+        if (getMdlSun(start, end, &dir, mesh, mtx, rot)) {
             return true;
         }
     }
     return false;
+}
+
+bool GScolsys2Sun(GSvec* start, GSvec* end) {
+    if (GScolsys2GetCCDFileHead() == NULL) {
+        return false;
+    }
+    if (PSVECDistance(end, start) <= 0.0f) {
+        return false;
+    }
+    return getSunList(start, end);
 }
 
 }

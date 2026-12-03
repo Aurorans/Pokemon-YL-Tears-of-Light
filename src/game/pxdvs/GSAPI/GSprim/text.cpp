@@ -220,18 +220,28 @@ static u32 _primRenderBuf(f32 x, f32 y, char* buf, u32 len, bool write) {
             n = *p++;
             count += n;
             if (write == true) {
-                while (n--) {
-                    a = p[0];
-                    b = p[1];
+                f32 xpel = _primTextXpel;
+                f32 ypel = _primTextYpel;
+                while (n-- != 0) {
+                    f32 v0x, v0y, v1x, v1y;
+                    f32 sx, sy;
+                    sx = 0.11f * (p[0] >> 4);
+                    sy = 0.11f * (p[0] & 15);
+                    v0x = x + sx * xpel;
+                    v0y = y + sy * ypel;
+                    sx = 0.11f * (p[1] >> 4);
+                    sy = 0.11f * (p[1] & 15);
+                    v1x = x + sx * xpel;
+                    v1y = y + sy * ypel;
                     p += 2;
-                    GXWGFifo.f32 = (0.11f * (a >> 4)) * _primTextXpel + x;
-                    GXWGFifo.f32 = (0.11f * (a & 0xF)) * _primTextYpel + y;
+                    GXWGFifo.f32 = v0x;
+                    GXWGFifo.f32 = v0y;
                     GXWGFifo.u8 = _primTextColor.r;
                     GXWGFifo.u8 = _primTextColor.g;
                     GXWGFifo.u8 = _primTextColor.b;
                     GXWGFifo.u8 = _primTextColor.a;
-                    GXWGFifo.f32 = (0.11f * (b >> 4)) * _primTextXpel + x;
-                    GXWGFifo.f32 = (0.11f * (b & 0xF)) * _primTextYpel + y;
+                    GXWGFifo.f32 = v1x;
+                    GXWGFifo.f32 = v1y;
                     GXWGFifo.u8 = _primTextColor.r;
                     GXWGFifo.u8 = _primTextColor.g;
                     GXWGFifo.u8 = _primTextColor.b;

@@ -760,15 +760,16 @@ peDistortionContainer::peDistortionContainer(peEmitterNode* p0, _peDistortion* p
 
     data = p1;
     d = data;
-    uv[0] = GC_AT(f32, d, 0x58);
-    uv[1] = GC_AT(f32, d, 0x5C);
-    uv[2] = GC_AT(f32, d, 0x50);
-    uv[3] = GC_AT(f32, d, 0x5C);
-    uv[4] = GC_AT(f32, d, 0x50);
-    uv[5] = GC_AT(f32, d, 0x54);
-    uv[6] = GC_AT(f32, d, 0x58);
-    uv[7] = GC_AT(f32, d, 0x54);
-    DCFlushRange(uv, 0x20);
+    f32* tc = uv;
+    tc[0] = GC_AT(f32, d, 0x58);
+    tc[1] = GC_AT(f32, d, 0x5C);
+    tc[2] = GC_AT(f32, d, 0x50);
+    tc[3] = GC_AT(f32, d, 0x5C);
+    tc[4] = GC_AT(f32, d, 0x50);
+    tc[5] = GC_AT(f32, d, 0x54);
+    tc[6] = GC_AT(f32, d, 0x58);
+    tc[7] = GC_AT(f32, d, 0x54);
+    DCFlushRange(tc, 0x20);
     i = 0;
     for (node = freeList; node != 0; node = PE_NODE_LINK28(node)) {
         PE_NODE_F(node, u16, 0x30) = i;

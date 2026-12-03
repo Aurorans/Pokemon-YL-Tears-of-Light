@@ -49,6 +49,15 @@ inline void line(GSgfxLayer* layer, s32 x0, s32 y0, s32 x1, s32 y1, GXColor c) {
     setup(layer, 0xA8); layer->beginSurface(2);
     vertex(x0, y0, c); vertex(x1, y1, c); layer->endSurface();
 }
+inline void meterRect(s32 left, s32 top, s32 width, s32 height, GXColor c, GSgfxLayer* layer) {
+    setup(layer, 0x80); layer->beginSurface(4);
+    vertex(left, top, c); vertex(left + width, top, c); vertex(left + width, top + height, c); vertex(left, top + height, c);
+    layer->endSurface();
+}
+inline void meterLine(s32 left, s32 top, s32 deltaX, s32 deltaY, GXColor c, GSgfxLayer* layer) {
+    setup(layer, 0xA8); layer->beginSurface(2);
+    vertex(left, top, c); vertex(left + deltaX, top + deltaY, c); layer->endSurface();
+}
 extern "C" {
 void menuDrawReliveMeter3(Pokemon* p, s32 x, s32 y, s32 w, s32 h, u8 alpha, s32 layerId) {
     GSgfxLayer* layer = GSgfxLayerFindByID(layerId);
@@ -72,81 +81,91 @@ static void _menuDrawReliveMeterSub(DarkPokemon* p, s32 x, s32 y, s32 w, s32 h, 
     _menuDrawReliveMeterSubDpValue(initial, current, x, y, w, h, alpha, layer);
 }
 static void _menuDrawReliveMeterSubDpValue(s32 initial, s32 current, s32 x, s32 y, s32 w, s32 h, u8 alpha, GSgfxLayer* layer) {
-    s32 bars;
-    if (initial == 0) return;
+    if (initial == 0) {
+        return;
+    }
+    s32 widthPercent = w * 100 / 210;
+    s32 segmentWidth = widthPercent * 40 / 100;
+    s32 segmentHeight = (h * 100 / 16) * 14 / 100;
     s32 gap = 2;
-    s32 scale = w*100/210;
-    s32 width = scale*40/100;
-    s32 height = (h*100/16)*14/100;
+    if (widthPercent < 50) {
+        gap /= 2;
+    }
+    s32 segmentIndex;
     GXColor color;
-    if (scale < 50) gap /= 2;
     color.r = color.g = color.b = 0;
     color.a = alpha;
-    rect(layer, x, y, width*5+gap*4+2+x, y+2+height, color);
-    color.b = color.r = color.g = 117;
+    meterRect(x, y, segmentWidth * 5 + gap * 4 + 2, segmentHeight + 2, color, layer);
+    color.r = color.g = color.b = 117;
     color.a = alpha;
-    s32 i;
-    for (i = 0; i < 5; i++) {
-        s32 start = i*(width+gap)+1;
-        rect(layer, start+x, y+1, start+x+width, y+height+1, color);
+    for (segmentIndex = 0; segmentIndex < 5; segmentIndex++) {
+        s32 backgroundOffset = segmentIndex * (segmentWidth + gap) + 1;
+        meterRect(backgroundOffset + x, y + 1, segmentWidth, segmentHeight, color, layer);
     }
-    if (current) {
-        s32 percent = current*100/initial;
-        bars = percent/20+1;
-        if (bars > 5) bars = 5;
+    if (current != 0) {
+        s32 percent = current * 100 / initial;
+        s32 count = percent / 20 + 1;
+        if (count > 5) {
+            count = 5;
+        }
         color.r = 134;
         color.g = 0;
         color.b = 225;
         color.a = alpha;
-        for (i = 0; i < bars; i++) {
-            s32 start = i*(width+gap)+1;
+        for (segmentIndex = 0; segmentIndex < count; segmentIndex++) {
+            s32 bottom = segmentHeight + y;
+            s32 segmentOffset = segmentIndex * (segmentWidth + gap) + 1;
             color.r = 134;
             color.g = 0;
             color.b = 225;
             color.a = alpha;
-            if (bars == i+1) {
-                percent -= i*20;
-                rect(layer, start+x, y+1, start+x+width*percent/20, y+height+1, color);
+            if (count == segmentIndex + 1) {
+                percent -= segmentIndex * 20;
+                meterRect(segmentOffset + x, y + 1, segmentWidth * percent / 20, segmentHeight, color, layer);
                 color.r = 174;
                 color.g = 54;
                 color.b = 225;
                 color.a = alpha;
-                line(layer, start+x, y+2, start+x+width*percent/20, y+2, color);
+                meterLine(segmentOffset + x, y + 2, segmentWidth * percent / 20, 0, color, layer);
                 color.r = 108;
                 color.g = 0;
                 color.b = 181;
                 color.a = alpha;
-                line(layer, start+x, (int)(y+height)+1, start+x+width*percent/20, (int)(y+height)+1, color);
+                meterLine(segmentOffset + x, bottom + 1, segmentWidth * percent / 20, 0, color, layer);
             } else {
-                rect(layer, start+x, y+1, start+x+width, y+height+1, color);
+                meterRect(segmentOffset + x, y + 1, segmentWidth, segmentHeight, color, layer);
                 color.r = 174;
                 color.g = 54;
                 color.b = 225;
                 color.a = alpha;
-                line(layer, start+x, y+2, start+x+width, y+2, color);
+                meterLine(segmentOffset + x, y + 2, segmentWidth, 0, color, layer);
                 color.r = 108;
                 color.g = 0;
                 color.b = 181;
                 color.a = alpha;
-                line(layer, start+x, (int)(y+height)+1, start+x+width, (int)(y+height)+1, color);
+                meterLine(segmentOffset + x, bottom + 1, segmentWidth, 0, color, layer);
             }
         }
     } else {
         color.r = color.g = color.b = 255;
-        f32 a = (f32)sin(6.2831855f*meterCount);
-        a = 1.0f+a;
-        a = 150.0f*a;
-        if (a >= max_alpha) a = max_alpha;
-        u16 opacity = (u16)a*alpha/255;
-        for (i = 0; i < 5; i++) {
-            s32 start = i*(width+gap)+1;
-            color.a = opacity;
-            rect(layer, start+x, y+1, start+x+width, y+height+1, color);
-            color.a = opacity*75/100;
-            line(layer, start+x, y+1, start+x+width, y+1, color);
-            line(layer, start+x+1, y+1, start+x+1, y+height+1, color);
-            line(layer, start+(width+x), y+1, start+(width+x), y+height+1, color);
-            line(layer, start+x, (int)(y+height)+1, start+x+width, (int)(y+height)+1, color);
+        f32 pulse = 6.2831855f * meterCount;
+        pulse = 1.0f + (f32)sin(pulse);
+        pulse = 150.0f * pulse;
+        if (pulse >= max_alpha) {
+            pulse = max_alpha;
+        }
+        u16 pulseAlpha = pulse;
+        pulseAlpha = pulseAlpha * alpha / 255;
+        for (segmentIndex = 0; segmentIndex < 5; segmentIndex++) {
+            s32 bottom = segmentHeight + y;
+            s32 segmentOffset = segmentIndex * (segmentWidth + gap) + 1;
+            color.a = pulseAlpha;
+            meterRect(segmentOffset + x, y + 1, segmentWidth, segmentHeight, color, layer);
+            color.a = pulseAlpha * 75 / 100;
+            meterLine(segmentOffset + x, y + 1, segmentWidth, 0, color, layer);
+            meterLine(x + (segmentOffset + 1), y + 1, 0, segmentHeight, color, layer);
+            meterLine(x + (segmentOffset + segmentWidth), y + 1, 0, segmentHeight, color, layer);
+            meterLine(segmentOffset + x, bottom + 1, segmentWidth, 0, color, layer);
         }
     }
 }

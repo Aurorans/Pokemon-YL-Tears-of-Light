@@ -1245,11 +1245,14 @@ static int getSpchar(unsigned short ch) {
 
 static bool backNameCursor(NAME_ENTRY_ARG* a) {
     int pos = *a->nameCurX;
+    u16* p;
     if (pos <= 0) {
         return false;
     }
     pos--;
-    a->name[pos] = 0;
+    p = a->name;
+    p += pos;
+    *p = 0;
     *a->nameCurX = pos;
     return true;
 }

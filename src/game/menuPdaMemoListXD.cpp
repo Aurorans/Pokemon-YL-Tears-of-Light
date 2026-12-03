@@ -564,6 +564,7 @@ u16 pdaMemoList::SortGojyuonDataSet(u16 id) {
 #pragma push
 #pragma optimize_for_size on
 void pdaMemoList::DispList(tagWINDOW_WORK* window, tagSPRITE_WORK* sprite) {
+    s32 i;
     CURSOR cursor = _getCursor();
     int count = memoDataGetCount(0);
     int layer = winSpriteGetLayerID(window, sprite);
@@ -581,7 +582,7 @@ void pdaMemoList::DispList(tagWINDOW_WORK* window, tagSPRITE_WORK* sprite) {
     } else {
         offset = 0.0f;
     }
-    for (s32 i = 0; i < count; i++) {
+    for (i = 0; i < count; i++) {
         if (i >= cursor.top - 1 && i < cursor.top + 9) {
             GCsptr name = GetPokemonName(i);
             void* mon = GetPokemonPointer(i);

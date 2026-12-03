@@ -570,16 +570,15 @@ void fightFloor_SetDefPokemonAndAtkFightWazaTargetId(void* floor, FightOutPokemo
 u16 fightOutPokemonGetIdBuffJoutaiDataId(FightOutPokemon* fop, u16 id);
 void WS_WKC_ACT(void) {
     u16 type = (u8)fightFloor_GetFightType(0);
-    u8 done = 0;
-    u8* seq = (u8*)fightSeq_GetWazaSeq();
+    u32 soubi;
     u16 zokusei;
     u16 waza;
     u16 seqId;
     u16 moto;
     void* fw;
-    u8 mode = seq[1];
+    u8 mode;
     u8 range;
-    u32 soubi;
+    u8 done;
     bool hit;
     s16 atkDamage;
     s16 speDamage;
@@ -587,8 +586,13 @@ void WS_WKC_ACT(void) {
     u16 seqWaza;
     FightOutPokemon* attacker;
     FightOutPokemon* defender;
-    u8 stopAt = seq[2];
+    u8 stopAt;
+    u8* seq;
 
+    done = 0;
+    seq = (u8*)fightSeq_GetWazaSeq();
+    mode = seq[1];
+    stopAt = seq[2];
     WKC_LOAD_TARGETS();
     for (;;) {
         switch (fight_seq_wkc_work) {

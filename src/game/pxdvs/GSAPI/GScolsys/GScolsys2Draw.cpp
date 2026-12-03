@@ -127,6 +127,57 @@ static void drawHitMdl(CCD_HITMDL_HEAD* head, GSmtx* mtx, GSmtx* rot);
 static void drawWalkMdl(CCD_WALKMDL_HEAD* head, GSmtx* mtx, GSmtx* rot);
 static void* makeDisplayListFixedObj();
 
+static inline void drawThruMdl(CCD_TRI_GROUP* group, GSmtx* mtx) {
+    Color4 color = {0xFF, 0x00, 0xFF, 0xC0};
+    u32 i;
+    int j;
+    u8* tri = group->data;
+    Vec3 v;
+    GSgfxDLPrimitiveType(0x90);
+    for (i = 0; i < group->count; i++, tri += 0x34) {
+        GSgfxDLBeginSurface(3);
+        for (j = 0; j < 3; j++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &v);
+            putVtx(v, color);
+        }
+        GSgfxDLEndSurface();
+    }
+}
+
+static inline void drawCheckMdl(CCD_TRI_GROUP* group, GSmtx* mtx) {
+    Color4 color = {0xFF, 0xFF, 0x00, 0xC0};
+    Vec3 v;
+    u32 i;
+    int j;
+    u8* tri = group->data;
+    GSgfxDLPrimitiveType(0x90);
+    for (i = 0; i < group->count; i++, tri += 0x34) {
+        GSgfxDLBeginSurface(3);
+        for (j = 0; j < 3; j++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &v);
+            putVtx(v, color);
+        }
+        GSgfxDLEndSurface();
+    }
+}
+
+static inline void drawTriMdl(CCD_TRI_GROUP* group, GSmtx* mtx) {
+    Color4 color = {0x00, 0xFF, 0xFF, 0xC0};
+    Vec3 v;
+    u32 i;
+    int j;
+    u8* tri = group->data;
+    GSgfxDLPrimitiveType(0x90);
+    for (i = 0; i < group->count; i++, tri += 0x30) {
+        GSgfxDLBeginSurface(3);
+        for (j = 0; j < 3; j++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &v);
+            putVtx(v, color);
+        }
+        GSgfxDLEndSurface();
+    }
+}
+
 static inline void drawObj(CCD_DRAW_OBJ* obj, GSmtx* mtx, GSmtx* rot) {
     if (obj->walk != 0) {
         drawWalkMdl(obj->walk, mtx, rot);
@@ -134,65 +185,17 @@ static inline void drawObj(CCD_DRAW_OBJ* obj, GSmtx* mtx, GSmtx* rot) {
     if (obj->hit != 0) {
         drawHitMdl(obj->hit, mtx, rot);
     }
-    {
-        CCD_TRI_GROUP* group = obj->group2C;
-        if (group != 0) {
-            Color4 color = {0xFF, 0x00, 0xFF, 0xC0};
-            Vec3 v;
-            u8* tri = group->data;
-            u32 i;
-            GSgfxDLPrimitiveType(0x90);
-            for (i = 0; i < group->count; i++, tri += 0x34) {
-                int j;
-                GSgfxDLBeginSurface(3);
-                for (j = 0; j < 3; j++) {
-                    PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &v);
-                    putVtx(v, color);
-                }
-                GSgfxDLEndSurface();
-            }
-        }
+    if (obj->group2C != 0) {
+        drawThruMdl(obj->group2C, mtx);
     }
-    {
-        CCD_TRI_GROUP* group = obj->group30;
-        if (group != 0) {
-            Color4 color = {0xFF, 0xFF, 0x00, 0xC0};
-            Vec3 v;
-            u32 i;
-            u8* tri = group->data;
-            GSgfxDLPrimitiveType(0x90);
-            for (i = 0; i < group->count; i++, tri += 0x34) {
-                int j;
-                GSgfxDLBeginSurface(3);
-                for (j = 0; j < 3; j++) {
-                    PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &v);
-                    putVtx(v, color);
-                }
-                GSgfxDLEndSurface();
-            }
-        }
+    if (obj->group30 != 0) {
+        drawCheckMdl(obj->group30, mtx);
     }
     if (obj->hit34 != 0) {
         drawHitMdl(obj->hit34, mtx, rot);
     }
-    {
-        CCD_TRI_GROUP* group = obj->group38;
-        if (group != 0) {
-            Color4 color = {0x00, 0xFF, 0xFF, 0xC0};
-            Vec3 v;
-            u8* tri = group->data;
-            u32 i;
-            GSgfxDLPrimitiveType(0x90);
-            for (i = 0; i < group->count; i++, tri += 0x30) {
-                int j;
-                GSgfxDLBeginSurface(3);
-                for (j = 0; j < 3; j++) {
-                    PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &v);
-                    putVtx(v, color);
-                }
-                GSgfxDLEndSurface();
-            }
-        }
+    if (obj->group38 != 0) {
+        drawTriMdl(obj->group38, mtx);
     }
 }
 

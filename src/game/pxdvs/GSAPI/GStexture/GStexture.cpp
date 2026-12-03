@@ -85,45 +85,34 @@ extern "C" {
 
 void GStextureConvertToHW(GStexture* tex)
 {
-    s32 y;
-    u16* data;
+    u16* image;
     u16* src;
     u16* dst;
-    s32 off;
     s32 x;
+    s32 y;
+    s32 row;
+    s32 col;
 
-    if ((tex->format != 0x44 && tex->format != 0x90) || (tex->width & 2) || (tex->height & 2)) {
+    if (tex->format != 0x44 && tex->format != 0x90) {
+        return;
+    }
+    if ((tex->width & 2) || (tex->height & 2)) {
         return;
     }
     tex->refCount++;
-    data = (u16*)tex->mipData[0];
+    image = (u16*)tex->mipData[0];
     for (y = 0; y < tex->height; y += 4) {
         dst = _texXformBuf;
-        for (x = 0, off = 0; x < tex->width; x += 4) {
-            src = (u16*)((u8*)data + y * tex->width * 2 + off);
-            off += 8;
-            dst[0] = *src++;
-            dst[1] = *src++;
-            dst[2] = *src++;
-            dst[3] = *src++;
-            src = (u16*)((u8*)src + tex->width * 2 - 8);
-            dst[4] = *src++;
-            dst[5] = *src++;
-            dst[6] = *src++;
-            dst[7] = *src++;
-            src = (u16*)((u8*)src + tex->width * 2 - 8);
-            dst[8] = *src++;
-            dst[9] = *src++;
-            dst[10] = *src++;
-            dst[11] = *src++;
-            src = (u16*)((u8*)src + tex->width * 2 - 8);
-            dst[12] = *src++;
-            dst[13] = *src++;
-            dst[14] = *src++;
-            dst[15] = *src++;
-            dst += 16;
+        for (x = 0; x < tex->width; x += 4) {
+            src = &image[y * tex->width] + x;
+            for (row = 0; row < 4; row++) {
+                for (col = 0; col < 4; col++) {
+                    *dst++ = *src++;
+                }
+                src = src + tex->width - 4;
+            }
         }
-        memcpy((u8*)data + y * tex->width * 2, _texXformBuf, tex->width * 8);
+        memcpy(&image[y * tex->width], _texXformBuf, tex->width * 4 * sizeof(u16));
     }
     DCStoreRange(tex->mipData[0], tex->totalSize);
     GXInvalidateTexAll();
@@ -132,53 +121,38 @@ void GStextureConvertToHW(GStexture* tex)
 
 void GStextureConvertFromHW(GStexture* tex)
 {
-    s32 y;
-    u16* data;
-    s32 x;
+    u16* image;
     u16* src;
     u16* dst;
+    s32 x;
+    s32 y;
+    s32 row;
+    s32 col;
 
-    if ((tex->format != 0x44 && tex->format != 0x90) || (tex->width & 2) || (tex->height & 2)) {
+    if (tex->format != 0x44 && tex->format != 0x90) {
         return;
     }
-    {
-        {
-            tex->refCount++;
-            data = (u16*)tex->mipData[0];
-            for (y = 0; y < tex->height; y += 4) {
-                dst = _texXformBuf;
-                src = (u16*)((u8*)data + y * tex->width * 2);
-                for (x = 0; x < tex->width; x += 4) {
-                    u16* d = dst;
-                    *d++ = src[0];
-                    *d++ = src[1];
-                    *d++ = src[2];
-                    *d++ = src[3];
-                    d = (u16*)((u8*)d + tex->width * 2 - 8);
-                    *d++ = src[4];
-                    *d++ = src[5];
-                    *d++ = src[6];
-                    *d++ = src[7];
-                    d = (u16*)((u8*)d + tex->width * 2 - 8);
-                    *d++ = src[8];
-                    *d++ = src[9];
-                    *d++ = src[10];
-                    *d++ = src[11];
-                    d = (u16*)((u8*)d + tex->width * 2 - 8);
-                    *d++ = src[12];
-                    *d++ = src[13];
-                    *d++ = src[14];
-                    *d++ = src[15];
-                    src += 16;
-                    dst += 4;
-                }
-                memcpy((u8*)data + y * tex->width * 2, _texXformBuf, tex->width * 8);
-            }
-            DCStoreRange(tex->mipData[0], tex->totalSize);
-            GXInvalidateTexAll();
-            tex->refCount--;
-        }
+    if ((tex->width & 2) || (tex->height & 2)) {
+        return;
     }
+    tex->refCount++;
+    image = (u16*)tex->mipData[0];
+    for (y = 0; y < tex->height; y += 4) {
+        src = &image[y * tex->width];
+        for (x = 0; x < tex->width; x += 4) {
+            dst = &_texXformBuf[x];
+            for (row = 0; row < 4; row++) {
+                for (col = 0; col < 4; col++) {
+                    *dst++ = *src++;
+                }
+                dst = dst + tex->width - 4;
+            }
+        }
+        memcpy(&image[y * tex->width], _texXformBuf, tex->width * 4 * sizeof(u16));
+    }
+    DCStoreRange(tex->mipData[0], tex->totalSize);
+    GXInvalidateTexAll();
+    tex->refCount--;
 }
 
 s32 GStextureGetGXformat(GStexture* tex, u8 alpha)
@@ -406,6 +380,19 @@ static inline s32 _textureGetGXFormat(GStexture* tex)
     }
 }
 
+static inline s32 _textureGetGXCIFormat(const GStexture* tex)
+{
+    switch (tex->format) {
+    case 0x00:
+        return 8;
+    case 0x01:
+        return 9;
+    case 0x30:
+        return 10;
+    }
+    return -1;
+}
+
 static inline void _textureInitObjs(GStexture* tex)
 {
     GXTlutFmt tlutFmt;
@@ -413,20 +400,7 @@ static inline void _textureInitObjs(GStexture* tex)
     s32 gxFmt;
 
     if (tex->tlutData != 0) {
-        switch (tex->format) {
-        case 0x00:
-            gxFmt = 8;
-            break;
-        case 0x01:
-            gxFmt = 9;
-            break;
-        case 0x30:
-            gxFmt = 10;
-            break;
-        default:
-            gxFmt = -1;
-            break;
-        }
+        gxFmt = _textureGetGXCIFormat(tex);
         switch (tex->format) {
         case 0x00:
             tlutEntries = 0x10;
@@ -508,10 +482,10 @@ s32 GStextureCreateFromMemory(GStexture* tex, u16 width, PCARG(u16, u32) height,
     tex->wrapT = 0;
     tex->minFilter = 2;
     tex->magFilter = 2;
-    tex->mipData[1] = 0;
+    tex->mipFilter = 0;
     tex->memHandle = 0;
     tex->mipData[0] = data;
-    tex->mipFilter = 0;
+    tex->mipData[1] = 0;
     tex->tlutData = 0;
     size = ((u32)tex->bitsPerPixel * (width * height)) >> 3;
     tex->totalSize = 0;
@@ -552,11 +526,11 @@ s32 GStextureCreateFromMemory(GStexture* tex, u16 width, PCARG(u16, u32) height,
 
 static inline GStexture* _textureGetFree(void)
 {
-    GStexture* tex = _textureStructList;
     u32 i;
 
-    for (i = 0; i < _textureStructCount; i++, tex++) {
-        if (tex->inUse == 0) {
+    for (i = 0; i < _textureStructCount; i++) {
+        GStexture* tex = &_textureStructList[i];
+        if (!tex->inUse) {
             return tex;
         }
     }
@@ -565,24 +539,21 @@ static inline GStexture* _textureGetFree(void)
 
 GStexture* GStextureCreate(u16 width, u16 height, s32 format, s32 tlutFormat, u8 mipLevels)
 {
-    u16 h;
-    u16 w;
     GStexture* tex;
+    u16 aw;
+    u16 ah;
+    u32 align;
+    u16 tw;
+    u16 th;
+    u8 maxMips;
     s32 tlutEntries;
-    s32 align;
-    s32 mask;
     u32 size;
     int i;
-    u16 aw, ah;
-    u16 tw, th;
-    u8 maxMips;
 
-    w = width;
-    h = height;
-    if (w == 0 && h == 0) {
-        GSgfxVideoGetEFBSize(&w, &h);
+    if (width == 0 && height == 0) {
+        GSgfxVideoGetEFBSize(&width, &height);
     }
-    if (w > 0x400 || h > 0x400 || w < 4 || h < 4) {
+    if (width > 0x400 || height > 0x400 || width < 4 || height < 4) {
         return 0;
     }
     switch (format) {
@@ -611,19 +582,20 @@ GStexture* GStextureCreate(u16 width, u16 height, s32 format, s32 tlutFormat, u8
         GSlogWrite("GStexture: invalid texture format\n");
         return 0;
     }
-    mask = align - 1;
-    aw = (w + mask) & ~mask;
-    ah = (h + mask) & ~mask;
-    if (aw != w || ah != h) {
-        GSlogWrite("GStexture: warning -- texture size adjusted from [%d,%d] to [%d,%d]\n", w, h, aw, ah);
+    aw = (width + align - 1) & ~(align - 1);
+    ah = (height + align - 1) & ~(align - 1);
+    if (aw != width || ah != height) {
+        GSlogWrite("GStexture: warning -- texture size adjusted from [%d,%d] to [%d,%d]\n", width, height, aw, ah);
     }
-    w = aw;
-    h = ah;
-    tw = aw;
-    th = ah;
-    for (maxMips = 0; tw > 4 && th > 4 && maxMips < 7; maxMips++) {
+    width = aw;
+    height = ah;
+    tw = width;
+    th = height;
+    maxMips = 0;
+    while (tw > 4 && th > 4 && maxMips < 7) {
         tw >>= 1;
         th >>= 1;
+        maxMips++;
     }
     if (mipLevels > maxMips) {
         mipLevels = maxMips;
@@ -663,8 +635,8 @@ GStexture* GStextureCreate(u16 width, u16 height, s32 format, s32 tlutFormat, u8
     default:
         return 0;
     }
-    size = (u32)(tex->bitsPerPixel * (w * h)) >> 3;
     mipLevels++;
+    size = (u32)(tex->bitsPerPixel * (width * height)) >> 3;
     tex->totalSize = 0;
     for (i = 0; i < mipLevels; i++) {
         tex->totalSize += (size + 31) & ~31;
@@ -684,8 +656,8 @@ GStexture* GStextureCreate(u16 width, u16 height, s32 format, s32 tlutFormat, u8
     tex->mipData[0] = tex->memHandle;
     DCStoreRange(tex->mipData[0], tex->totalSize);
     tex->inUse = 1;
-    tex->width = w;
-    tex->height = h;
+    tex->width = width;
+    tex->height = height;
     tex->mipLevels = mipLevels;
     tex->format = format;
     tex->tlutFormat = tlutFormat;
@@ -700,7 +672,7 @@ GStexture* GStextureCreate(u16 width, u16 height, s32 format, s32 tlutFormat, u8
     }
     tex->refCount = 0;
     tex->pad52 = 0;
-    size = (u32)(tex->bitsPerPixel * (w * h)) >> 3;
+    size = (u32)(tex->bitsPerPixel * (width * height)) >> 3;
     for (i = 1; i < 8; i++) {
         if (i < tex->mipLevels) {
             tex->mipData[i] = (u8*)tex->mipData[i - 1] + size;

@@ -109,7 +109,7 @@ void winSpriteSetDisp(tagSPRITE_WORK* sp, bool on);
 void __ct__5GSvecFv();
 }
 extern "C++" {
-static void _animAlpha(s32 p0);
+static f32 _animAlpha(s32 p0);
 static s32 _menuFieldCheckCursor(s32 p0);
 static u8 _menuFieldCheckPDA();
 static void _menuFieldCursorCheck(tagWINDOW_WORK* p0, tagSPRITE_WORK* p1, s32 p2);
@@ -314,24 +314,20 @@ static void _menuFieldDrawItemSub(tagWINDOW_WORK* p0, tagSPRITE_WORK* p1, s32 p2
 }
 
 extern "C++" {
-static void _animAlpha(s32 p0) {
-    f32 temp_f1;
-    f32 temp_f31;
-    f32 var_f1;
-
-    temp_f1 = _fieldMenuTimer + ((3.1415927f * (2.0f * menuGetLastTime())) / _cursorSec);
-    _fieldMenuTimer = temp_f1;
-    if (temp_f1 >= 6.2831855f) {
-        _fieldMenuTimer = temp_f1 - 6.2831855f;
+static f32 _animAlpha(s32 p0) {
+    _fieldMenuTimer += 3.1415927f * (2.0f * menuGetLastTime()) / _cursorSec;
+    if (_fieldMenuTimer >= 2.0f * 3.1415927f) {
+        _fieldMenuTimer -= 2.0f * 3.1415927f;
     }
-    temp_f31 = _max_alpha - _min_alpha;
-    f32 s = (1.0f + (f32) sin((f64) _fieldMenuTimer)) / 2.0f;
-    f32 v = temp_f31 * s;
-    var_f1 = _min_alpha + v;
-    if (var_f1 > 255.0f) {
-        var_f1 = 255.0f;
+    f32 range = _max_alpha - _min_alpha;
+    f32 alpha = (1.0f + (f32)sin(_fieldMenuTimer)) / 2.0f;
+    alpha = range * alpha;
+    alpha += _min_alpha;
+    if (alpha > 255.0f) {
+        alpha = 255.0f;
     }
-    _menuFiledAlpha[p0] = var_f1;
+    _menuFiledAlpha[p0] = alpha;
+    return alpha;
 }
 }
 

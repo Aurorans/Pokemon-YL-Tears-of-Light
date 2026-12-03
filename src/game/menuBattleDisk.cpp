@@ -254,127 +254,150 @@ s32 fn_8009E664(tagWINDOW_WORK* w) {
 }
 
 void fn_8009E6B8(tagWINDOW_WORK* win, bool pad) {
-    MenuItem* item;
-    int idx;
-    MenuItem* from;
-    int up, down, left, right;
-    int xr, yr;
-    tagWINDOW_WORK* w = win;
+    struct CursorTraversal {
+        MenuItem* current;
+        MenuItem* origin;
+    };
+    CursorTraversal tr;
+    u32 repeatKeys;
+    u16 heldKeys;
     MenuData* data;
-    int best;
-    u16 rep;
-    if (w == 0) {
+    s32 searchUp;
+    s32 searchDown;
+    s32 searchLeft;
+    s32 searchRight;
+    s8 idx;
+    s32 best;
+    s32 xr;
+    s32 yr;
+
+    if (win == 0) {
         return;
     }
-    data = menuDataBiosGetPtr(w->menuID);
-    from = (MenuItem*)windowGetCursorToItem(w);
-    if (from == 0) {
-        w->cursor = 0;
+    data = menuDataBiosGetPtr(win->menuID);
+    tr.current = (MenuItem*)windowGetCursorToItem(win);
+    if (tr.current == 0) {
+        win->cursor = 0;
         return;
     }
-    yr = 0xC;
     xr = 0x10;
-    rep = windowGetKeyInfo()->rep;
-    u16 on = windowGetKeyInfo()->on;
-    u16 add;
-    if (pad) {
-        if ((on & 0xF) != 0) {
-            add = 0;
-        } else {
-            add = windowGetKeyInfo2()->rep;
-        }
-    } else {
-        add = 0;
-    }
-    rep |= add;
-    up = rep & 1;
-    down = rep & 2;
-    left = rep & 4;
-    right = rep & 8;
-    do {
+    yr = 0xC;
+    repeatKeys = windowGetKeyInfo()->rep;
+    heldKeys = windowGetKeyInfo()->on;
+    repeatKeys |= pad != 0 ? ((heldKeys & 0xF) != 0 ? 0 : windowGetKeyInfo2()->rep) : 0;
+    searchUp = (u16)repeatKeys & 1;
+    searchDown = (u16)repeatKeys & 2;
+    searchLeft = (u16)repeatKeys & 4;
+    searchRight = (u16)repeatKeys & 8;
+    while (true) {
+        tr.origin = tr.current;
         idx = 0;
-        item = menuItemBiosGetPtr(w->menuID, data->firstItem);
-        if (up) {
+        tr.current = menuItemBiosGetPtr(win->menuID, data->firstItem);
+        if (searchUp) {
             best = 0x1E0;
-            while (1) {
-                if (item->flagA) {
-                    int dy = from->y - item->y;
+            while (true) {
+                if (tr.current->flagA) {
+                    s32 dy = tr.origin->y - tr.current->y;
                     if (dy > 0) {
-                        int dx = from->x - item->x;
-                        if (dx < 0) dx = -dx;
+                        s32 dx = tr.origin->x - tr.current->x;
+                        if (dx < 0) {
+                            dx = -dx;
+                        }
                         if (dx < xr && best > dy) {
+                            win->cursor = idx;
                             best = dy;
-                            w->cursor = (s8)idx;
                         }
                     }
                     idx++;
                 }
-                if (item->flagB) break;
-                item = menuItemBiosGetPtr(w->menuID, item->next);
+                if (tr.current->flagB) {
+                    break;
+                }
+                tr.current = menuItemBiosGetPtr(win->menuID, tr.current->next);
             }
-        } else if (down) {
+        } else if (searchDown) {
             best = 0x1E0;
-            while (1) {
-                if (item->flagA) {
-                    int dy = item->y - from->y;
+            while (true) {
+                if (tr.current->flagA) {
+                    s32 dy = tr.current->y - tr.origin->y;
                     if (dy > 0) {
-                        int dx = from->x - item->x;
-                        if (dx < 0) dx = -dx;
+                        s32 dx = tr.origin->x - tr.current->x;
+                        if (dx < 0) {
+                            dx = -dx;
+                        }
                         if (dx < xr && best > dy) {
+                            win->cursor = idx;
                             best = dy;
-                            w->cursor = (s8)idx;
                         }
                     }
                     idx++;
                 }
-                if (item->flagB) break;
-                item = menuItemBiosGetPtr(w->menuID, item->next);
+                if (tr.current->flagB) {
+                    break;
+                }
+                tr.current = menuItemBiosGetPtr(win->menuID, tr.current->next);
             }
-        } else if (left) {
+        } else if (searchLeft) {
             best = 0x280;
-            while (1) {
-                if (item->flagA) {
-                    int dx = from->x - item->x;
+            while (true) {
+                if (tr.current->flagA) {
+                    s32 dx = tr.origin->x - tr.current->x;
                     if (dx > 0x1E) {
-                        int dy = from->y - item->y;
-                        if (dy < 0) dy = -dy;
+                        s32 dy = tr.origin->y - tr.current->y;
+                        if (dy < 0) {
+                            dy = -dy;
+                        }
                         if (dy < yr && best > dx) {
+                            win->cursor = idx;
                             best = dx;
-                            w->cursor = (s8)idx;
                         }
                     }
                     idx++;
                 }
-                if (item->flagB) break;
-                item = menuItemBiosGetPtr(w->menuID, item->next);
+                if (tr.current->flagB) {
+                    break;
+                }
+                tr.current = menuItemBiosGetPtr(win->menuID, tr.current->next);
             }
-        } else if (right) {
+        } else if (searchRight) {
             best = 0x280;
-            while (1) {
-                if (item->flagA) {
-                    int dx = item->x - from->x;
+            while (true) {
+                if (tr.current->flagA) {
+                    s32 dx = tr.current->x - tr.origin->x;
                     if (dx > 0x1E) {
-                        int dy = from->y - item->y;
-                        if (dy < 0) dy = -dy;
+                        s32 dy = tr.origin->y - tr.current->y;
+                        if (dy < 0) {
+                            dy = -dy;
+                        }
                         if (dy < yr && best > dx) {
+                            win->cursor = idx;
                             best = dx;
-                            w->cursor = (s8)idx;
                         }
                     }
                     idx++;
                 }
-                if (item->flagB) break;
-                item = menuItemBiosGetPtr(w->menuID, item->next);
+                if (tr.current->flagB) {
+                    break;
+                }
+                tr.current = menuItemBiosGetPtr(win->menuID, tr.current->next);
             }
         }
-        if (w->prevCursor != w->cursor) {
+        if (win->prevCursor != win->cursor) {
             break;
         }
+        tr.current = tr.origin;
         xr += 0x10;
         yr += 0xC;
-        if (yr >= 0x1E0) yr = 0x1E0;
-        if (xr >= 0x280) xr = 0x280;
-    } while (xr != 0x280 || yr != 0x1E0);
+        if (xr >= 0x280) {
+            xr = 0x280;
+        }
+        if (yr >= 0x1E0) {
+            yr = 0x1E0;
+        }
+        if (xr == 0x280 && yr == 0x1E0) {
+            break;
+        }
+    }
 }
 
 s32 fn_8009E9FC(tagWINDOW_WORK* w) {
@@ -959,7 +982,6 @@ static int getPanelIdx(u32 slot, u8 pokeNum) {
 static void drawPkmPanel(u32 idx, tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
     Pokemon* pk;
     u32 msg;
-    int off;
     s16 offs;
     int base;
     u32 n;
@@ -974,22 +996,21 @@ static void drawPkmPanel(u32 idx, tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
         base = 0;
         hero = &gBDisk.hero[0];
         if (gBDisk.timer < 0.2f) {
-            off = (int)(1280.0f * gBDisk.timer + -256.0f);
+            offs = 1280.0f * gBDisk.timer + -256.0f;
         } else {
-            off = 0;
+            offs = 0;
         }
     } else {
         n = idx - 6;
         hero = &gBDisk.hero[1];
         base = 7;
         if (gBDisk.timer < 0.2f) {
-            off = (int)(256.0f - 1280.0f * gBDisk.timer);
+            offs = 256.0f - 1280.0f * gBDisk.timer;
         } else {
-            off = 0;
+            offs = 0;
         }
     }
     if (heroGetPokeomCount(hero) > n) {
-        offs = off;
         pos.x = offs + sRect[base * 4];
         pos.y = sRect[base * 4 + 1];
         pk = heroBiosGetPokemonPtr(hero, (u16)n);
@@ -1051,24 +1072,23 @@ static void dispFace(u32 slot, GSvec2* pos, tagWINDOW_WORK* w, tagSPRITE_WORK* s
 
 static void* loadPkmFace(void* arg) {
     Pokemon* r = 0;
-    if (*(u32*)arg < 12) {
-        if (*(u32*)arg < 6) {
-            Hero* h = &gBDisk.hero[0];
-            if (*(u32*)arg < heroGetPokeomCount(h)) {
-                r = heroBiosGetPokemonPtr(h, *(u32*)arg);
+    u32* index = (u32*)arg;
+    if (*index < 12) {
+        if (*index < 6) {
+            if (*index < heroGetPokeomCount(&gBDisk.hero[0])) {
+                r = heroBiosGetPokemonPtr(&gBDisk.hero[0], *index);
             } else {
-                *(u32*)arg = 6;
+                *index = 6;
             }
         }
-        if (*(u32*)arg >= 6) {
-            u16 i = *(u32*)arg % 6;
-            Hero* h = &gBDisk.hero[1];
-            if (i < heroGetPokeomCount(h)) {
-                r = heroBiosGetPokemonPtr(h, i);
+        if (*index >= 6) {
+            u32 slot = (u16)(*index % 6);
+            if (slot < heroGetPokeomCount(&gBDisk.hero[1])) {
+                r = heroBiosGetPokemonPtr(&gBDisk.hero[1], slot);
             }
         }
     }
-    *(u32*)arg = *(u32*)arg + 1;
+    (*index)++;
     return r;
 }
 
@@ -1451,40 +1471,36 @@ void menuBattleDiskMain(void) {
     }
 }
 
-void menuBattleDiskInit(void) {
-    int j;
-    u16* itemId;
-    u8* id;
-    u16 v;
-    Hero* hero = Hero::getHeroPtr();
-    u16 n;
-    ItemSlot* items = (ItemSlot*)heroItemGetItemKindToItemAryPtr(hero, 7, &n, 0, 0, 0);
-    int count = 0;
-    int i;
-    fightReadResourceID(0x842, 0x18513400);
-    for (i = 0; i < n; i++, items++) {
-        if (itemCheckValid(items)) {
-            v = itemBiosGetItemDataId((u8*)items);
-            itemId = &gBDisk.disks[(u16)count].itemId;
-            *itemId = v;
-            gBDisk.disks[(u16)count].name = itemDataBiosGetName(itemDataBiosGetPtr(*itemId));
-            gBDisk.disks[(u16)count].doc = itemDataBiosGetDoc(itemDataBiosGetPtr(*itemId));
-            id = &gBDisk.disks[(u16)count].id;
-            *id = *itemId - 0x215;
-            gBDisk.disks[(u16)count].expl1 = deckDataVirtualDB_GetExplanetion1(*id);
-            gBDisk.disks[(u16)count].expl2 = deckDataVirtualDB_GetExplanetion2(*id);
-            gBDisk.disks[(u16)count].title = deckDataVirtualDB_GetTitle(*id);
-            count++;
-        }
-    }
-    gBDisk.count = count;
-    for (j = 0; j < 8; j++) {
+static inline void updateDiskListFlags() {
+    for (s32 j = 0; j < 8; j++) {
         if (j < gBDisk.count) {
             menuItemBiosSetSelectFlag(0xE8, cBattleDisk::mItemCurIdx[j], 1);
         } else {
             menuItemBiosSetSelectFlag(0xE8, cBattleDisk::mItemCurIdx[j], 0);
         }
     }
+}
+
+void menuBattleDiskInit(void) {
+    u16 n;
+    ItemSlot* items = (ItemSlot*)heroItemGetItemKindToItemAryPtr(Hero::getHeroPtr(), 7, &n, 0, 0, 0);
+    u16 count = 0;
+    fightReadResourceID(0x842, 0x18513400);
+    for (s32 i = 0; i < n; ++i, ++items) {
+        ItemSlot* item = items;
+        if (itemCheckValid(item)) {
+            gBDisk.disks[count].itemId = itemBiosGetItemDataId((u8*)item);
+            gBDisk.disks[count].name = itemDataBiosGetName(itemDataBiosGetPtr(gBDisk.disks[count].itemId));
+            gBDisk.disks[count].doc = itemDataBiosGetDoc(itemDataBiosGetPtr(gBDisk.disks[count].itemId));
+            gBDisk.disks[count].id = (u8)(gBDisk.disks[count].itemId - 0x215);
+            gBDisk.disks[count].expl1 = deckDataVirtualDB_GetExplanetion1(gBDisk.disks[count].id);
+            gBDisk.disks[count].expl2 = deckDataVirtualDB_GetExplanetion2(gBDisk.disks[count].id);
+            gBDisk.disks[count].title = deckDataVirtualDB_GetTitle(gBDisk.disks[count].id);
+            ++count;
+        }
+    }
+    gBDisk.count = (s16)count;
+    updateDiskListFlags();
 }
 
 void menuBattleDiskCloseDoc(void) {

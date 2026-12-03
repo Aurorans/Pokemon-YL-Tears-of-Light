@@ -477,7 +477,6 @@ peBank* peBankCreate(_gpdHeader* file) {
         return 0;
     }
     peBank* bank = (GC_NEW_NOTE(sizeof(peBank), 360) new peBank);
-    _gpdResourceItem* items = file->items;
     if (bank == 0) {
         return 0;
     }
@@ -485,7 +484,9 @@ peBank* peBankCreate(_gpdHeader* file) {
     g_particle_debug_stats.bankMem += sz;
     g_particle_debug_stats.total += sz;
     GSboundCreate((GSbound*)bank->bound, 0);
-    _particleData* data = (_particleData*)(items + file->count);
+    char* bankData = (char*)file + 0x10;
+    bankData += file->count * sizeof(_gpdResourceItem);
+    _particleData* data = (_particleData*)bankData;
     bank->file = file;
     file->refCount++;
     memset(&bank->node, 0, sizeof(bank->node));
@@ -531,8 +532,9 @@ peBank* peBankCreate(_gpdHeader* file) {
 #endif
             }
         }
+        u16 maximum = bank->maxParticles;
         g_emitParamsBank = bank;
-        u16 m = ((bank->maxParticles + 9) / 10) * 10;
+        u16 m = ((maximum + 9) / 10) * 10;
         g_maxEmitParams = m;
         g_emitParams = (GC_NEW_NOTE(sizeof(_EmitParams) * (m), 72 * (m) + 16) new _EmitParams[m]);
         g_particle_debug_stats.emitMem += g_maxEmitParams * sizeof(_EmitParams);
@@ -546,8 +548,9 @@ void peBankFreeFile(_gpdHeader* file) {
         return;
     }
     if (file->refCount == 0) {
-        _gpdResourceItem* items = file->items;
-        _peFreeInternalBankData((_particleData*)(items + file->count));
+        char* bankData = (char*)file + 0x10;
+        bankData += file->count * sizeof(_gpdResourceItem);
+        _peFreeInternalBankData((_particleData*)bankData);
         u32 n = file->count;
         _gpdResourceItem* it = file->items;
         for (; n != 0; it++, n--) {
@@ -583,9 +586,14 @@ void peBankFreeFile(_gpdHeader* file) {
 
 }
 
-_gpdHeader* peBankLoadFile(_gpdHeader* file) {
-    _gpdResourceItem* items = file->items;
-    if (_peConvertFileData(file, items, (_particleData*)(items + file->count), (const char*)file)) {
+_gpdHeader* peBankLoadFile(_gpdHeader* fileData) {
+    char* data = (char*)fileData;
+    _gpdHeader* file = (_gpdHeader*)data;
+    const char* base = data;
+    data += 0x10;
+    _gpdResourceItem* resources = (_gpdResourceItem*)data;
+    data += file->count * sizeof(_gpdResourceItem);
+    if (_peConvertFileData(file, resources, (_particleData*)data, base)) {
         return file;
     }
     return 0;

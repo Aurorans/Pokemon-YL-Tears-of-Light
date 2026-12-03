@@ -73,6 +73,7 @@ static void GSsplineInitialise(GSspline* spline) {
 
 GSspline* GSsplineCreate(s32 interpolation, s32 dataType, u8 count) {
     GSspline* spline = 0;
+    void* data;
     if (count < 2) { GSlogWrite("GSsplineCreate: too few control points; minimum is 2!"); return 0; }
     if ((interpolation == 1 || interpolation == 2) && (count - 1) % 3 != 0) {
         if (count == 2) { GSlogWrite("GSsplineCreate: invalid number of control points. Forcing Linear interpolation!"); interpolation = 0; }
@@ -80,10 +81,10 @@ GSspline* GSsplineCreate(s32 interpolation, s32 dataType, u8 count) {
     } else if (count == 2 && interpolation != 0) {
         interpolation = 0; GSlogWrite("GSsplineCreate: spline has 2 control points; forcing Linear interpolation!");
     }
-    void* allocated = GSmemAlloc(GC_SIZE(sizeof(GSspline), 40));
-    if (allocated) {
-        spline = (GSspline*)allocated;
-        spline->allocation = allocated;
+    data = GSmemAlloc(GC_SIZE(sizeof(GSspline), 40));
+    if (data) {
+        spline = (GSspline*)data;
+        spline->allocation = data;
         spline->interpolation = interpolation;
         spline->dataType = dataType;
         spline->count = 0;
@@ -91,76 +92,100 @@ GSspline* GSsplineCreate(s32 interpolation, s32 dataType, u8 count) {
         switch (interpolation) {
         case 0:
             if (dataType == 1) {
-                void* data = GSmemAlloc(count * 16);
+                data = GSmemAlloc(count * 16);
                 if (data) {
                     spline->dataAllocation = data;
                     spline->values = data;
+                    data = (GSvec*)data + count;
                     spline->coefficients = 0;
-                    spline->times = (f32*)((GSvec*)data + count);
+                    spline->times = (f32*)data;
                     spline->capacity = count;
                     spline->dataType = 1;
-                } else { GSmemFree(spline->allocation); spline = 0; }
-            }
-            else {
-                void* data = GSmemAlloc(count * 8);
+                } else {
+                    GSmemFree(spline->allocation);
+                    spline = 0;
+                }
+            } else {
+                data = GSmemAlloc(count * 8);
                 if (data) {
                     spline->dataAllocation = data;
-                    spline->coefficients = 0;
-                    spline->times = (f32*)data + count;
                     spline->values = data;
+                    data = (f32*)data + count;
+                    spline->coefficients = 0;
+                    spline->times = (f32*)data;
                     spline->capacity = count;
                     spline->dataType = 0;
-                } else { GSmemFree(spline->allocation); spline = 0; }
+                } else {
+                    GSmemFree(spline->allocation);
+                    spline = 0;
+                }
             }
             break;
-        case 1: case 2:
+        case 1:
+        case 2:
             if (dataType == 1) {
-                void* data = GSmemAlloc(count * 12 + ((count + 2) / 3) * 4);
+                data = GSmemAlloc(count * 12 + ((count + 2) / 3) * 4);
                 if (data) {
                     spline->dataAllocation = data;
                     spline->values = data;
+                    data = (GSvec*)data + count;
                     spline->coefficients = 0;
-                    spline->times = (f32*)((GSvec*)data + count);
+                    spline->times = (f32*)data;
                     spline->capacity = count;
                     spline->dataType = 1;
-                } else { GSmemFree(spline->allocation); spline = 0; }
-            }
-            else {
-                void* data = GSmemAlloc((count + (count + 2) / 3) * 4);
+                } else {
+                    GSmemFree(spline->allocation);
+                    spline = 0;
+                }
+            } else {
+                data = GSmemAlloc((count + (count + 2) / 3) * 4);
                 if (data) {
                     spline->dataAllocation = data;
-                    spline->coefficients = 0;
-                    spline->times = (f32*)data + count;
                     spline->values = data;
+                    data = (f32*)data + count;
+                    spline->coefficients = 0;
+                    spline->times = (f32*)data;
                     spline->capacity = count;
                     spline->dataType = 0;
-                } else { GSmemFree(spline->allocation); spline = 0; }
+                } else {
+                    GSmemFree(spline->allocation);
+                    spline = 0;
+                }
             }
             break;
         default:
             if (dataType == 1) {
-                void* data = GSmemAlloc(count * 20);
+                data = GSmemAlloc(count * 20);
                 if (data) {
                     spline->dataAllocation = data;
                     spline->values = data;
-                    f32* coefficients = (f32*)((GSvec*)data + count);
-                    spline->coefficients = coefficients;
-                    spline->times = coefficients + count;
+                    spline->coefficients = (f32*)((GSvec*)data + count);
+                    spline->times = (f32*)((GSvec*)data + count) + count;
                     spline->capacity = count;
                     spline->dataType = 1;
-                } else { GSmemFree(spline->allocation); spline = 0; }
-            }
-            else {
-                void* data = GSmemAlloc(count * 3 * sizeof(f32));
+                } else {
+                    GSmemFree(spline->allocation);
+                    spline = 0;
+                }
+            } else {
+                data = GSmemAlloc(count * 3 * sizeof(f32));
                 if (data) {
+                    u8* cursor;
+                    u32 offset;
+
                     spline->dataAllocation = data;
                     spline->values = data;
-                    f32* coefficients = (f32*)data + count;
-                    spline->coefficients = coefficients;
-                    spline->times = coefficients + count;
+                    offset = (u32)count * sizeof(f32);
+                    cursor = (u8*)data + offset;
+                    spline->coefficients = (f32*)cursor;
+                    cursor += offset;
+                    spline->times = (f32*)cursor;
                     spline->capacity = count;
                     spline->dataType = 0;
-                } else { GSmemFree(spline->allocation); spline = 0; }
+                } else {
+                    GSmemFree(spline->allocation);
+                    spline = 0;
+                }
             }
             break;
         }

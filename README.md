@@ -18,9 +18,9 @@ version where hovering a square shows the file name and how much of it matches.
 
 | | |
 |---|---|
-| Code matched (byte-identical functions) | 84.1% |
-| Code linked (complete files built from source) | 51.0% |
-| Game code matched | 81.6% |
+| Code matched (byte-identical functions) | 85.9% |
+| Code linked (complete files built from source) | 53.2% |
+| Game code matched | 83.6% |
 | Supporting SDK / runtime libraries | 100.0% |
 
 Last updated 2026-12-03.

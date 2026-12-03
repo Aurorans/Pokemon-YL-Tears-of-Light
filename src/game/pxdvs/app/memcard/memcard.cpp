@@ -260,19 +260,18 @@ static const s32 jtbl_3110[4] = { 0x43, 0x29, 0x17, 0x13 };
 
 static inline void _memcardKeyStep(u16* key)
 {
-    u32 primes[4] = {0x43, 0x29, 0x17, 0x13};
+    u32 inc[4] = {67, 41, 23, 19};
     u16 v[4];
-    int j;
-    for (j = 0; j < 4; j++) {
-        v[j] = key[j];
+    int i;
+
+    for (i = 0; i < 4; i++) {
+        v[i] = key[i];
+        v[i] += inc[i];
     }
-    for (j = 0; j < 4; j++) {
-        v[j] = v[j] + primes[j];
-    }
-    key[0] = (((((((v[1] * 0x10) & 0xF0 & ~0xF) | (v[0] & 0xF)) & ~0xF00) | ((v[2] << 8) & 0xF00)) & ~0xF000) | ((v[3] << 0xC) & 0xF000));
-    key[1] = ((v[0] >> 4) & 0xF) | (v[1] & 0xF0) | ((v[2] << 4) & 0xF00) | ((v[3] << 8) & 0xF000);
-    key[2] = (((((((s32)(v[0] & 0xF00) >> 8) | ((s32)(v[1] & 0xF00) >> 4)) & ~0xF00) | (v[2] & 0xF00)) & ~0xF000) | ((v[3] << 4) & 0xF000));
-    key[3] = ((v[0] & 0xF000) >> 0xC) | ((v[1] & 0xF000) >> 8) | ((v[2] & 0xF000) >> 4) | (v[3] & 0xF000);
+    _memcard_encrypt_key[0] = (v[0] & 0x000F) | ((v[1] & 0x000F) << 4) | ((v[2] & 0x000F) << 8) | ((v[3] & 0x000F) << 12);
+    _memcard_encrypt_key[1] = ((v[0] & 0x00F0) >> 4) | (v[1] & 0x00F0) | ((v[2] & 0x00F0) << 4) | ((v[3] & 0x00F0) << 8);
+    _memcard_encrypt_key[2] = ((v[0] & 0x0F00) >> 8) | ((v[1] & 0x0F00) >> 4) | (v[2] & 0x0F00) | ((v[3] & 0x0F00) << 4);
+    _memcard_encrypt_key[3] = ((v[0] & 0xF000) >> 12) | ((v[1] & 0xF000) >> 8) | ((v[2] & 0xF000) >> 4) | (v[3] & 0xF000);
 }
 
 static u8 _memcardMsgOpen(MEMCARD_MSGTYPE type);
@@ -921,10 +920,13 @@ static void _memcardDuplicateSaveData_multi(void* data)
         }
     }
     for (int i_loop = 0; i_loop < 0x13FE8; i_loop += 4) {
-        for (k = 0; k < 4; k++) {
-            d[i_loop + k] += _memcard_encrypt_key[k];
+        u16* encKey = _memcard_encrypt_key;
+        for (j = 0; j < 4; j++) {
+            u16 kk = encKey[j];
+            kk = d[i_loop + j] + kk;
+            d[i_loop + j] = kk;
         }
-        _memcardKeyStep(_memcard_encrypt_key);
+        _memcardKeyStep(encKey);
     }
     d[0x18 / 2] = 0x88;
     d[0x1A / 2] = 0x978;
@@ -2462,76 +2464,86 @@ static void _memcardJobMain(u32, u32)
 static void _memcard_Encryption(void* data)
 {
     u16* d = (u16*)data;
+    int size = 0x4FFA * 4;
     u32 sums[4];
+    int j;
     int i;
-    s32 k;
+
+    for (i = 0; i < 4; i++) {
+        _memcard_encrypt_key[i] = d[i];
+    }
     sums[0] = 0;
     sums[1] = 0;
     sums[2] = 0;
     sums[3] = 0;
-    _memcard_encrypt_key[0] = d[0];
-    _memcard_encrypt_key[1] = d[1];
-    _memcard_encrypt_key[2] = d[2];
-    _memcard_encrypt_key[3] = d[3];
-    d[10] = 0;
-    d[11] = 0;
-    d[8] = 0;
-    d[9] = 0;
-    d[6] = 0;
-    d[7] = 0;
-    d[4] = 0;
-    d[5] = 0;
-    _memcardSumBlocks(d, sums);
+    for (i = 0; i < 4; i++) {
+        d[10 - i * 2] = 0;
+        d[10 - i * 2 + 1] = 0;
+    }
+    for (j = 0; j < 4; j++) {
+        int end = (j + 1) * 0x4FFA;
+        for (i = j * 0x4FFA; i < end; i++) {
+            sums[j] += d[i];
+        }
+    }
     d[10] = sums[0];
     d[11] = sums[0] >> 16;
     d[8] = sums[1];
-    d[7] = sums[2] >> 16;
     d[9] = sums[1] >> 16;
     d[6] = sums[2];
+    d[7] = sums[2] >> 16;
     d[4] = sums[3];
     d[5] = sums[3] >> 16;
-    for (i = 4; i < 0x13FE8; i += 4) {
-        for (k = 0; k < 4; k++) {
-            d[i + k] += _memcard_encrypt_key[k];
+    for (i = 4; i < size; i += 4) {
+        u16* encKey = _memcard_encrypt_key;
+        for (j = 0; j < 4; j++) {
+            u16 k = encKey[j];
+            k = d[i + j] + k;
+            d[i + j] = k;
         }
-        _memcardKeyStep(_memcard_encrypt_key);
+        _memcardKeyStep(encKey);
     }
 }
 
 static u8 _memcard_Decryption(void* data)
 {
     u16* d = (u16*)data;
+    int size = 0x4FFA * 4;
     u32 sums[4];
     u32 stored[4];
+    int j;
     int i;
-    s32 k;
+
+    for (i = 0; i < 4; i++) {
+        _memcard_encrypt_key[i] = d[i];
+    }
     sums[0] = 0;
     sums[1] = 0;
     sums[2] = 0;
     sums[3] = 0;
-    _memcard_encrypt_key[0] = d[0];
-    _memcard_encrypt_key[1] = d[1];
-    _memcard_encrypt_key[2] = d[2];
-    _memcard_encrypt_key[3] = d[3];
-    for (i = 4; i < 0x13FE8; i += 4) {
-        for (k = 0; k < 4; k++) {
-            d[i + k] -= _memcard_encrypt_key[k];
+    for (i = 4; i < size; i += 4) {
+        u16* encKey = _memcard_encrypt_key;
+        for (j = 0; j < 4; j++) {
+            u16 k = encKey[j];
+            k = d[i + j] - k;
+            d[i + j] = k;
         }
-        _memcardKeyStep(_memcard_encrypt_key);
+        _memcardKeyStep(encKey);
     }
-    stored[2] = d[6] | (d[7] << 16);
-    stored[3] = d[4] | (d[5] << 16);
     stored[0] = d[10] | (d[11] << 16);
     stored[1] = d[8] | (d[9] << 16);
-    d[10] = 0;
-    d[11] = 0;
-    d[8] = 0;
-    d[9] = 0;
-    d[6] = 0;
-    d[7] = 0;
-    d[4] = 0;
-    d[5] = 0;
-    _memcardSumBlocks(d, sums);
+    stored[2] = d[6] | (d[7] << 16);
+    stored[3] = d[4] | (d[5] << 16);
+    for (i = 0; i < 4; i++) {
+        d[10 - i * 2] = 0;
+        d[10 - i * 2 + 1] = 0;
+    }
+    for (j = 0; j < 4; j++) {
+        int end = (j + 1) * 0x4FFA;
+        for (i = j * 0x4FFA; i < end; i++) {
+            sums[j] += d[i];
+        }
+    }
     if (sums[0] == stored[0] && sums[1] == stored[1] && sums[2] == stored[2] && sums[3] == stored[3]) {
         return 1;
     }

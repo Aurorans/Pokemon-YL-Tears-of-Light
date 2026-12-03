@@ -189,9 +189,13 @@ static inline f32 bezierPts(const f32* pts, u8 count, f32 t) {
     f32 u;
     u = (t - pts[(k - 1) * 6]) / (pts[k * 6] - pts[(k - 1) * 6]);
     iu = 1.0f - u;
-    iu2 = iu * iu;
     u2 = u * u;
-    return pts[(k - 1) * 6 + 7] * (u2 * u) + (pts[(k - 1) * 6 + 5] * (3.0f * u2 * iu) + (pts[(k - 1) * 6 + 1] * (iu2 * iu) + pts[(k - 1) * 6 + 3] * (3.0f * u * iu2)));
+    iu2 = iu * iu;
+    f32 a0 = pts[(k - 1) * 6 + 1];
+    f32 a1 = pts[(k - 1) * 6 + 3];
+    f32 a2 = pts[(k - 1) * 6 + 5];
+    f32 a3 = pts[(k - 1) * 6 + 7];
+    return a0 * (iu2 * iu) + a1 * (3.0f * u * iu2) + a2 * (3.0f * u2 * iu) + a3 * (u2 * u);
 }
 
 bool GsKeyObject::GetShapeMatrix(GSmtx* scaleMtx, GSmtx* mtx, const tagGsFilePrimObjectEntry* entry, u8 count,
@@ -349,50 +353,44 @@ bool GsKeyObject::GetGradationParameter(u8* kind, tagGScol4ub* out, const tagGsF
         n = a->nGrad1;
     }
     f32 it = 1.0f - t;
-    const tagGScol4ub* pa;
-    const tagGScol4ub* pb = gb;
-    pa = ga;
-    for (u32 i = 0; i < n; i++, out++, pa++, pb++) {
-        out->r = (s8)(it * (f32)pa->r + t * (f32)pb->r);
-        out->g = (s8)(it * (f32)pa->g + t * (f32)pb->g);
-        out->b = (s8)(it * (f32)pa->b + t * (f32)pb->b);
-        out->a = (s8)(it * (f32)pa->a + t * (f32)pb->a);
+    for (u32 i = 0; i < n; i++) {
+        out[i].r = (s8)(it * (f32)ga[i].r + t * (f32)gb[i].r);
+        out[i].g = (s8)(it * (f32)ga[i].g + t * (f32)gb[i].g);
+        out[i].b = (s8)(it * (f32)ga[i].b + t * (f32)gb[i].b);
+        out[i].a = (s8)(it * (f32)ga[i].a + t * (f32)gb[i].a);
     }
     return true;
 }
 
 bool GsKeyObject::GetTwistParameter(f32* out, const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b,
                                     f32 t) const {
-    const f32* pb;
-    const f32* pa = a->twist;
-    u32 i;
-    u32 n = a->nTwist;
-    for (i = 0, pb = b->twist; i < n; i++) {
-        out[i] = (1.0f - t) * pa[i] + t * pb[i];
+    const f32* values[2];
+    values[0] = a->twist;
+    values[1] = b->twist;
+    for (u32 i = 0, count = a->nTwist; i < count; i++) {
+        out[i] = (1.0f - t) * values[0][i] + t * values[1][i];
     }
     return true;
 }
 
 bool GsKeyObject::GetDeformParameterV(f32* out, const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b,
                                       f32 t) const {
-    const f32* pb;
-    const f32* pa = a->deformV;
-    u32 i;
-    u32 n = a->nDeformV;
-    for (i = 0, pb = b->deformV; i < n; i++) {
-        out[i] = (1.0f - t) * pa[i] + t * pb[i];
+    const f32* values[2];
+    values[0] = a->deformV;
+    values[1] = b->deformV;
+    for (u32 i = 0, count = a->nDeformV; i < count; i++) {
+        out[i] = (1.0f - t) * values[0][i] + t * values[1][i];
     }
     return true;
 }
 
 bool GsKeyObject::GetDeformParameterU(f32* out, const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b,
                                       f32 t) const {
-    const f32* pb;
-    const f32* pa = a->deformU;
-    u32 i;
-    u32 n = a->nDeformU;
-    for (i = 0, pb = b->deformU; i < n; i++) {
-        out[i] = (1.0f - t) * pa[i] + t * pb[i];
+    const f32* values[2];
+    values[0] = a->deformU;
+    values[1] = b->deformU;
+    for (u32 i = 0, count = a->nDeformU; i < count; i++) {
+        out[i] = (1.0f - t) * values[0][i] + t * values[1][i];
     }
     return true;
 }

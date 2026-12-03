@@ -530,6 +530,20 @@ static void _modelFastRender() {
     modelDistortionRender();
 }
 
+static inline void modelLayerViewport(GSgfxLayer* layer, f32 left, f32 top, f32 halfWidth, f32 halfHeight, bool fullEFB) {
+    if (fullEFB) {
+        u16 viewportHeight, viewportWidth, width, height;
+        GSgfxVideoGetEFBSize(&width, &height);
+        left = 0.0f;
+        top = 0.0f;
+        viewportWidth = width >> 1;
+        OSu16tof32(&viewportWidth, &halfWidth);
+        viewportHeight = height >> 1;
+        OSu16tof32(&viewportHeight, &halfHeight);
+    }
+    layer->SetViewport(left, top, halfWidth, halfHeight);
+}
+
 static void _modelRender(GSgfxLayer* layer, GSgfxLayerPass pass) {
     u32 perf;
     u8 layerID;
@@ -544,28 +558,9 @@ static void _modelRender(GSgfxLayer* layer, GSgfxLayerPass pass) {
         _invalidateVtxTex = 0;
     }
     if (layerID == modelShadowLayerID) {
-        f32 w;
-        f32 x;
-        f32 h;
-
         perf = GSgfxPerfbarCPUEntry(0xFF8000);
         modelShadowRender(layer);
-        h = 240.0f;
-        x = 0.0f;
-        w = 320.0f;
-        if (pass == GS_GFX_LAYER_PASS_OPA) {
-            u16 efbH;
-            u16 efbW;
-            u16 halfW;
-            u16 halfH;
-            GSgfxVideoGetEFBSize(&efbW, &efbH);
-            x = 0.0f;
-            halfW = efbW >> 1;
-            OSu16tof32(&halfW, &w);
-            halfH = efbH >> 1;
-            OSu16tof32(&halfH, &h);
-        }
-        layer->SetViewport(x, x, w, h);
+        modelLayerViewport(layer, 0.0f, 0.0f, 320.0f, 240.0f, pass == GS_GFX_LAYER_PASS_OPA);
         layer->hw.scissor[0] = 0;
         layer->hw.scissor[1] = 0;
         GSgfxVideoGetEFBSize(&layer->hw.scissor[2], &layer->hw.scissor[3]);

@@ -132,24 +132,14 @@ void peColorSplineGetValue(u8* out, peColorSpline* s, f32 t) {
 
 f32 peSplineGetValue(peSpline* s, f32 t) {
     f32 w;
-    f32 u3;
-    f32 c;
-    f32 h01;
-    f32 b;
     u8 i;
     gc_bef32* r;
     gc_bef32* data;
-    f32 a;
-    f32 h10;
     gc_bef32* q;
-    f32 h00;
-    f32 lo;
     gc_bef32* d;
     gc_bef32* p;
-    f32 v;
     u8 n;
     u8 type = s->flags & 3;
-    f32 u2;
     if (type == 0) {
         return 1.0f;
     }
@@ -193,26 +183,22 @@ f32 peSplineGetValue(peSpline* s, f32 t) {
         t = t * *q;
         switch (type) {
         case 3: {
-            u2 = t * t;
-            u3 = u2 * t;
-            a = u3 - u2;
-            b = (u2 + u2) - u3;
-            c = a - u2;
-            h01 = b - a;
-            h00 = 1.0f - h01;
-            h10 = t + c;
-            if (s->flags & 4) {
-                lo = -1.0f;
-            } else {
-                lo = 0.0f;
+            f32 square = t * t;
+            f32 cube = square * t;
+            f32 endTangent = cube - square;
+            f32 endValue = (square + square - cube) - endTangent;
+            f32 startValue = 1.0f - endValue;
+            f32 startTangent = t + (endTangent - square);
+            f32 minimum = (s->flags & 4) ? -1.0f : 0.0f;
+            f32 value = startValue * d[0];
+            value += endValue * d[1];
+            value += w * (startTangent * r[0] + endTangent * r[n]);
+            if (value < minimum) {
+                value = minimum;
+            } else if (value > 1.0f) {
+                value = 1.0f;
             }
-            v = hermite(d[0], d[1], r[0], r[n], h00, h01, h10, a, w);
-            if (v < lo) {
-                v = lo;
-            } else if (v > 1.0f) {
-                v = 1.0f;
-            }
-            s->cur = v;
+            s->cur = value;
             break;
         }
         case 1:

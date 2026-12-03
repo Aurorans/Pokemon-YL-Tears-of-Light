@@ -183,16 +183,16 @@ static void _sndStreamPrepareGetDataCallback(u8 result, u32 halfArg, void* arg) 
 
 extern "C" {
 static void _sndStreamPrepareGetDataCallback_Exec(SndStream* s, SndStream* master, SndStreamCh* ch, u32 offset, u8 half) {
+    GCuptr base = (GCuptr)s->buf;
+    GCuptr src = base + 0x10000 + offset;
     u32 len = 0x8000 - offset;
-    u8* src = s->buf + 0x10000;
-    src += offset;
     u32 cur = ch->filled[half];
-    u8* dst;
+    GCuptr dst;
 
     if (half) {
-        dst = s->buf + s->bufSize / 2 + cur;
+        dst = base + s->bufSize / 2 + cur;
     } else {
-        dst = s->buf + cur;
+        dst = base + cur;
     }
     if (cur + len > 0x8000) {
         len = 0x8000 - cur;
@@ -202,7 +202,7 @@ static void _sndStreamPrepareGetDataCallback_Exec(SndStream* s, SndStream* maste
         ch->x38 = 0;
         ch->state = 1;
     }
-    memcpy(dst, src, len);
+    memcpy((void*)dst, (void*)src, len);
     ch->filled[half] += len;
     if (ch->filled[half] >= 0x8000) {
         ch->filled[half] = 0;

@@ -243,7 +243,14 @@ static inline GSgfxVFFmt* vfAddFmt(GSgfxVF* vf, s32 type) {
 void GSgfxVFSetArray(GSgfxVF* vf, s32 type, s32 compData, void* array, s32 size, u32 stride) {
     GSgfxVFFmt* fmt;
 
-    if (array != NULL || stride == 0xFFFFFFFF || (array != NULL && stride != 0)) {
+    if (array == NULL && stride != 0xFFFFFFFF) {
+        if (array == NULL) {
+            return;
+        }
+        if (stride == 0) {
+            return;
+        }
+    }
     vfFindComp(vf, type)->unk4 = compData;
     fmt = vfFindFmt(vf, type);
     if (fmt == NULL) {
@@ -262,7 +269,6 @@ void GSgfxVFSetArray(GSgfxVF* vf, s32 type, s32 compData, void* array, s32 size,
         fmt->flags |= 1;
     }
     vf->flags |= 0xC;
-    }
 }
 #ifndef __MWERKS__
 extern "C" void GSgfxVFSetArrayNative(GSgfxVF* vf, s32 type, s32 compData, void* array, s32 size, u32 stride) {
@@ -274,53 +280,43 @@ extern "C" void GSgfxVFSetArrayNative(GSgfxVF* vf, s32 type, s32 compData, void*
 }
 #endif
 extern "C" {
-void GSgfxVFRemoveElement(void* p, s32 type) {
-    GSgfxVFFmt* n;
-    GSgfxVF* vf = (GSgfxVF*)p;
-    u8 removed = 0;
-    u8 i;
+static inline void vfRemoveComp(GSgfxVFComp* c) {
+    GSgfxVFComp* n = c + 1;
+    while (c->type != 0xFF) {
+        c->type = n->type;
+        c->unk4 = n->unk4;
+        n++;
+        c++;
+    }
+}
 
-    GSgfxVFComp* c = vfFindComp(vf, type);
-    if (c != NULL) {
-        GSgfxVFComp* n = c + 1;
-        while (c->type != 0xFF) {
-            c->type = n->type;
-            c->unk4 = n->unk4;
-            n++;
-            c++;
-        }
-        removed = 1;
+static inline void vfRemoveAttr(GSgfxVFAttr* a) {
+    GSgfxVFAttr* n = a + 1;
+    while (a->type != 0xFF) {
+        a->type = n->type;
+        a->unk4 = n->unk4;
+        a->unk8 = n->unk8;
+        a->unkC = n->unkC;
+        n++;
+        a++;
     }
-    if (type >= 9 || type < 0) {
-        GSgfxVFAttr* a = vfFindAttr(vf, type);
-        if (a != NULL) {
-            GSgfxVFAttr* n = a + 1;
-            while (a->type != 0xFF) {
-                a->type = n->type;
-                a->unk4 = n->unk4;
-                a->unk8 = n->unk8;
-                a->unkC = n->unkC;
-                n++;
-                a++;
-            }
-            removed = 1;
-        }
-        GSgfxVFFmt* f = vfFindFmt(vf, type);
-        if (f != NULL) {
-            n = f + 1;
-            while (f->type != 0xFF) {
-                f->type = n->type;
-                f->unk8 = n->unk8;
-                f->unk2 = n->unk2;
-                n++;
-                f++;
-            }
-            removed = 1;
-        }
+}
+
+static inline void vfRemoveFmt(GSgfxVFFmt* f) {
+    GSgfxVFFmt* n = f + 1;
+    while (f->type != 0xFF) {
+        f->type = n->type;
+        f->unk8 = n->unk8;
+        f->unk2 = n->unk2;
+        n++;
+        f++;
     }
-    if (removed != 1) {
-        return;
-    }
+}
+
+static inline void vfUpdate(GSgfxVF* vf) {
+    u8 i;
+    u8 j;
+
     vf->textureCount = vf->colorCount = i = 0;
     vf->flags &= ~8;
     for (; i < 2; i++) {
@@ -335,16 +331,45 @@ void GSgfxVFRemoveElement(void* p, s32 type) {
         }
         vf->textureCount++;
     }
-    for (i = 0; i < 27; i++) {
-        if (vf->comp[i].type == 0xFF) {
+    for (j = 0; j < 27; j++) {
+        if (vf->comp[j].type == 0xFF) {
             break;
         }
-        if (vf->comp[i].unk4 == 2 || vf->comp[i].unk4 == 3) {
+        if (vf->comp[j].unk4 == 2 || vf->comp[j].unk4 == 3) {
             vf->flags |= 8;
             break;
         }
     }
     vf->flags |= 6;
+}
+
+void GSgfxVFRemoveElement(void* p, s32 type) {
+    GSgfxVF* vf = (GSgfxVF*)p;
+    u8 removed = 0;
+    GSgfxVFComp* c;
+    GSgfxVFAttr* a;
+    GSgfxVFFmt* f;
+
+    c = vfFindComp(vf, type);
+    if (c != NULL) {
+        vfRemoveComp(c);
+        removed = 1;
+    }
+    if (type >= 9 || type < 0) {
+        a = vfFindAttr(vf, type);
+        if (a != NULL) {
+            vfRemoveAttr(a);
+            removed = 1;
+        }
+        f = vfFindFmt(vf, type);
+        if (f != NULL) {
+            vfRemoveFmt(f);
+            removed = 1;
+        }
+    }
+    if (removed == 1) {
+        vfUpdate(vf);
+    }
 }
 }
 
@@ -378,68 +403,57 @@ static inline GSgfxVFAttr* vfFindAttrInsertPos(GSgfxVF* vf, u32 idx) {
     return NULL;
 }
 
+static inline GSgfxVFComp* vfInsertComp(GSgfxVF* vf, s32 type) {
+    GSgfxVFComp* ins = vfFindCompInsertPos(vf, vfElemIndex(type));
+    GSgfxVFComp* c;
+    if (ins == NULL) {
+        ins = vf->comp;
+    }
+    for (c = ins; c->type != 0xFF; c++) {
+    }
+    for (; c >= ins; c--) {
+        c[1].type = c->type;
+        c[1].unk4 = c->unk4;
+    }
+    return ins;
+}
+
+static inline GSgfxVFAttr* vfInsertAttr(GSgfxVF* vf, s32 type) {
+    GSgfxVFAttr* ins = vfFindAttrInsertPos(vf, vfElemIndex(type));
+    GSgfxVFAttr* a;
+    if (ins == NULL) {
+        ins = vf->attr;
+    }
+    for (a = ins; a->type != 0xFF; a++) {
+    }
+    for (; a >= ins; a--) {
+        a[1].type = a->type;
+        a[1].unk4 = a->unk4;
+        a[1].unk8 = a->unk8;
+        a[1].unkC = a->unkC;
+    }
+    return ins;
+}
+
 void GSgfxVFSetElement(GSgfxVF* vf, s32 type, s32 compType, s32 compCount, s32 frac) {
-    u8 i;
+    GSgfxVFComp* comp;
+    GSgfxVFAttr* attr;
 
     GSgfxVFRemoveElement(vf, type);
-    {
-        GSgfxVFComp* ins = vfFindCompInsertPos(vf, vfElemIndex(type));
-        GSgfxVFComp* c;
-        if (ins == NULL) {
-            ins = vf->comp;
-        }
-        for (c = ins; c->type != 0xFF; c++) {
-        }
-        for (; c >= ins; c--) {
-            c[1].type = c->type;
-            c[1].unk4 = c->unk4;
-        }
-        ins->type = type;
-        ins->unk4 = 1;
-    }
+
+    comp = vfInsertComp(vf, type);
+    comp->type = type;
+    comp->unk4 = 1;
+
     if (type >= 9 || type < 0) {
-        GSgfxVFAttr* a;
-        GSgfxVFAttr* ins = vfFindAttrInsertPos(vf, vfElemIndex(type));
-        if (ins == NULL) {
-            ins = vf->attr;
-        }
-        for (a = ins; a->type != 0xFF; a++) {
-        }
-        for (; a >= ins; a--) {
-            a[1].type = a->type;
-            a[1].unk4 = a->unk4;
-            a[1].unk8 = a->unk8;
-            a[1].unkC = a->unkC;
-        }
-        ins->unk8 = compCount;
-        ins->type = type;
-        ins->unk4 = compType;
-        ins->unkC = frac;
+        attr = vfInsertAttr(vf, type);
+        attr->unk8 = compCount;
+        attr->type = type;
+        attr->unk4 = compType;
+        attr->unkC = frac;
     }
-    vf->textureCount = vf->colorCount = i = 0;
-    vf->flags &= ~8;
-    for (; i < 2; i++) {
-        if (vfFindAttr(vf, i + 0xB) == NULL) {
-            break;
-        }
-        vf->colorCount++;
-    }
-    for (i = 0; i < 8; i++) {
-        if (vfFindAttr(vf, i + 0xD) == NULL) {
-            break;
-        }
-        vf->textureCount++;
-    }
-    for (i = 0; i < 27; i++) {
-        if (vf->comp[i].type == 0xFF) {
-            break;
-        }
-        if (vf->comp[i].unk4 == 2 || vf->comp[i].unk4 == 3) {
-            vf->flags |= 8;
-            break;
-        }
-    }
-    vf->flags |= 6;
+
+    vfUpdate(vf);
 }
 }
 

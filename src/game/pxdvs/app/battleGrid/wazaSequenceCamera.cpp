@@ -457,97 +457,91 @@ void _wazaSequenceCameraDoPosition(ModelSequence* modelSequence, wazaSequenceCam
 
 void _wazaSequenceCameraDoDollyPosition(TemplateExpFileHeader* header, wazaSequenceCameraParams* params,
                                         f32 scale, bool reverse) {
+    f32 distance, otherDistance, yaw, random, fullChance, startTime, endTime, startDistance, endDistance, duration, partialChance, height, chance;
+    duration = header->times[header->count];
+    duration *= scale;
+    fullChance = 0.5f;
+    partialChance = 0.75f;
+    bool inward;
+    if (HSD_Randf() <= 0.7f) {
+        fullChance = 0.3f;
+        inward = true;
+        partialChance = 0.65f;
+    } else {
+        inward = false;
+    }
+    chance = HSD_Randf();
+    if (chance < fullChance) {
+        endTime = duration;
+        startTime = 0.0f;
+    } else if (chance < partialChance) {
+        startTime = 0.0f;
+        endTime = duration * HSD_Randf();
+        if (endTime < 0.5f * duration) {
+            endTime = 0.5f * duration;
+        }
+    } else {
+        startTime = duration * HSD_Randf();
+        if (startTime > 0.5f * duration) {
+            startTime = 0.5f * duration;
+        }
+        endTime = duration;
+    }
+    random = HSD_Randf();
+    f32 distanceRange = params->distanceMax - params->distanceMin;
+    distance = distanceRange * random + params->distanceMin;
+    startDistance = distance;
+    random = HSD_Randf();
+    f32 otherDistanceRange = params->distanceMax - params->distanceMin;
+    otherDistance = otherDistanceRange * random + params->distanceMin;
+    endDistance = otherDistance;
+    if (inward) {
+        if (distance < otherDistance) {
+            endDistance = distance;
+            startDistance = otherDistance;
+        }
+        random = HSD_Randf();
+        f32 heightRange = params->heightMax - params->heightMin;
+        height = heightRange * random + params->heightMin;
+    } else {
+        if (distance > otherDistance) {
+            endDistance = distance;
+            startDistance = otherDistance;
+        }
+        random = HSD_Randf();
+        f32 heightRange = params->heightMax - params->heightMin;
+        height = heightRange * random + params->heightMin;
+    }
+    if (reverse) {
+        random = HSD_Randf();
+        f32 yawRange = params->rotationMax - params->rotationMin;
+        yaw = (params->rotationBase - params->rotationMin) - yawRange * random;
+    } else {
+        random = HSD_Randf();
+        f32 yawRange = params->rotationMax - params->rotationMin;
+        yaw = yawRange * random + (params->rotationBase + params->rotationMin);
+    }
+    cameraSetDistance(1.25f * startDistance);
+    cameraSetHeight(height);
+    cameraSetRotY(yaw);
+    cameraUpdate();
     Vec direction;
     Vec position;
-    f32 threshold0 = 0.5f;
-    f32 fullDuration;
-    f32 threshold1 = 0.75f;
-    f32 randomDelay;
-    f32 duration;
-    f32 delay;
-    f32 distance0;
-    f32 distance1;
-    f32 nearDistance;
-    f32 farDistance;
-    f32 height;
-    f32 rotation;
-    f32 chance;
-    bool alternate;
-
-    fullDuration = header->times[header->count];
-    fullDuration *= scale;
-
-    if (HSD_Randf() <= 0.7f) {
-        threshold0 = 0.3f;
-        threshold1 = 0.65f;
-        alternate = true;
-    } else {
-        alternate = false;
-    }
-
-    chance = HSD_Randf();
-    if (chance < threshold0) {
-        randomDelay = 0.0f;
-        duration = fullDuration;
-    } else if (chance < threshold1) {
-        randomDelay = 0.0f;
-        duration = fullDuration * HSD_Randf();
-        if (duration < 0.5f * fullDuration) {
-            duration = 0.5f * fullDuration;
-        }
-    } else {
-        randomDelay = fullDuration * HSD_Randf();
-        if (randomDelay > 0.5f * fullDuration) {
-            randomDelay = 0.5f * fullDuration;
-        }
-        duration = fullDuration;
-    }
-
-    distance0 = Lerp(params->distanceMin, params->distanceMax, HSD_Randf());
-    nearDistance = distance0;
-    distance1 = Lerp(params->distanceMin, params->distanceMax, HSD_Randf());
-    farDistance = distance1;
-    if (alternate) {
-        if (distance0 < distance1) {
-            farDistance = distance0;
-            nearDistance = distance1;
-        }
-        height = Lerp(params->heightMin, params->heightMax, HSD_Randf());
-    } else {
-        if (distance0 > distance1) {
-            farDistance = distance0;
-            nearDistance = distance1;
-        }
-        height = Lerp(params->heightMin, params->heightMax, HSD_Randf());
-    }
-
-    if (reverse) {
-        rotation = (params->rotationBase - params->rotationMin) -
-                   (params->rotationMax - params->rotationMin) * HSD_Randf();
-    } else {
-        rotation = (params->rotationMax - params->rotationMin) * HSD_Randf() +
-                   (params->rotationBase + params->rotationMin);
-    }
-
-    cameraSetDistance(1.25f * nearDistance);
-    cameraSetHeight(height);
-    cameraSetRotY(rotation);
-    cameraUpdate();
     cameraGetPosition(&direction);
     cameraGetTargetPos(&position);
     PSVECSubtract(&direction, &position, &direction);
     direction.y = 0.0f;
-    PSVECScale(&direction, &direction, farDistance / nearDistance);
+    PSVECScale(&direction, &direction, endDistance / startDistance);
     direction.y = height;
     PSVECAdd(&direction, &position, &direction);
-    delay = duration - randomDelay;
-    cameraMovePosition(7, &direction, delay);
-    cameraMovePositionAcc(delay * (0.1f / (f32)GSgfxVideoGetVsyncRate()));
+    endTime -= startTime;
+    cameraMovePosition(7, &direction, endTime);
+    cameraMovePositionAcc(endTime * (0.1f / (f32)GSgfxVideoGetVsyncRate()));
 
-    params->nearLength = WazaSqrtf(nearDistance * nearDistance + height * height);
-    distance0 = 0.5f * (nearDistance + farDistance);
-    params->middleLength = WazaSqrtf(distance0 * distance0 + height * height);
-    params->farLength = WazaSqrtf(farDistance * farDistance + height * height);
+    params->nearLength = WazaSqrtf(startDistance * startDistance + height * height);
+    distance = 0.5f * (startDistance + endDistance);
+    params->middleLength = WazaSqrtf(distance * distance + height * height);
+    params->farLength = WazaSqrtf(endDistance * endDistance + height * height);
 }
 
 void _wazaSequenceCameraDoFOV(ModelSequence* modelSequence, wazaSequenceCameraParams* params,

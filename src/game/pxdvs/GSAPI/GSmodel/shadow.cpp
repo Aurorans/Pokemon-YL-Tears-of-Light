@@ -344,9 +344,16 @@ static inline void _layerSetLineWidth(GSgfxLayer* l, u8 w)
     (*(u32*)&l->dirty[1].groups) |= 1;
 }
 
-static inline void _shadowDbgVertex(Vec* p, u8 r, u8 g, u8 b, u8 a)
+static inline void _shadowGetCasterTop(_GSmodel* m, Vec* top)
 {
-    Vec v = *p;
+    Vec size;
+    GSboundGetWorldPosition(m->bound, top);
+    GSboundGetSize((GSbound*)m->bound, &size, 1, 1);
+    top->y += 0.5f * size.y;
+}
+
+static inline void _shadowDbgVertex(Vec v, u8 r, u8 g, u8 b, u8 a)
+{
     GXWGFifo.f32 = v.x;
     GXWGFifo.f32 = v.y;
     GXWGFifo.f32 = v.z;
@@ -402,6 +409,24 @@ static inline void _shadowTexVertexV(Vec p, ShadowColor c, f32 u, f32 v)
     GXWGFifo.f32 = p.y;
     GXWGFifo.f32 = p.z;
     GXWGFifo.u32 = GC_BYTES32(&c);
+    GXWGFifo.f32 = u;
+    GXWGFifo.f32 = v;
+}
+
+static inline void _shadowPosition(Vec p)
+{
+    GXWGFifo.f32 = p.x;
+    GXWGFifo.f32 = p.y;
+    GXWGFifo.f32 = p.z;
+}
+
+static inline void _shadowColor(ShadowColor c)
+{
+    GXWGFifo.u32 = GC_BYTES32(&c);
+}
+
+static inline void _shadowTexCoord(f32 u, f32 v)
+{
     GXWGFifo.f32 = u;
     GXWGFifo.f32 = v;
 }
@@ -503,19 +528,16 @@ void modelShadowRenderDebug(void)
                     Vec lightPos;
                     Vec center;
                     Vec ground;
-                    Vec size;
                     GSlightGetPosition(m->shadowLight, &lightPos);
-                    GSboundGetWorldPosition(m->bound, &center);
-                    GSboundGetSize((GSbound*)m->bound, &size, 1, 1);
-                    center.y = 0.5f * size.y + center.y;
+                    _shadowGetCasterTop(m, &center);
                     _modelShadowGetLightToGroundIntersect(m, (GSvec*)&ground);
                     layer->beginSurface(2);
-                    _shadowDbgVertex(&lightPos, 255, 0, 0, 255);
-                    _shadowDbgVertex(&center, 255, 0, 0, 255);
+                    _shadowDbgVertex(lightPos, 255, 0, 0, 255);
+                    _shadowDbgVertex(center, 255, 0, 0, 255);
                     layer->endSurface();
                     layer->beginSurface(2);
-                    _shadowDbgVertex(&center, 0, 0, 255, 255);
-                    _shadowDbgVertex(&ground, 0, 0, 255, 255);
+                    _shadowDbgVertex(center, 0, 0, 255, 255);
+                    _shadowDbgVertex(ground, 0, 0, 255, 255);
                     layer->endSurface();
                 }
             }
@@ -575,10 +597,22 @@ void modelShadowRenderMarukage(_GSmodel* model, GSgfxLayer* layer)
     _layerSetDepthTest(layer, 1, 0, 0);
     (*(u32*)&layer->unk1998) = 0x98;
     layer->beginSurface(4);
-    _shadowTexVertexV(pos, color, zero, zero);
-    _shadowTexVertex(pos.x, pos.y, corner.z, color, zero, one);
-    _shadowTexVertex(corner.x, pos.y, pos.z, color, one, zero);
-    _shadowTexVertexV(corner, color, one, one);
+    _shadowPosition(pos);
+    _shadowColor(color);
+    _shadowTexCoord(zero, zero);
+    GXWGFifo.f32 = pos.x;
+    GXWGFifo.f32 = y = pos.y;
+    GXWGFifo.f32 = corner.z;
+    _shadowColor(color);
+    _shadowTexCoord(zero, one);
+    GXWGFifo.f32 = corner.x;
+    GXWGFifo.f32 = y;
+    GXWGFifo.f32 = pos.z;
+    _shadowColor(color);
+    _shadowTexCoord(one, zero);
+    _shadowPosition(corner);
+    _shadowColor(color);
+    _shadowTexCoord(one, one);
     layer->endSurface();
 }
 
@@ -640,168 +674,170 @@ static inline u32 _shadowLightType(GSlight* light)
     return ((GSlightHead*)light)->lobj->flags & 3;
 }
 
+static inline void _shadowSetIntensity(HSD_Shadow* shadow, u8 shade)
+{
+    if (shadow == 0) {
+        __assert("shadow.h", 0x6c, "shadow");
+    }
+#ifdef __MWERKS__
+    shadow->intensity = shade;
+#else
+    HSD_ShadowPCSetIntensity(shadow, shade);
+#endif
+}
+
 void modelShadowRender(GSgfxLayer* layer)
 {
-    u8 shade;
-    ShadowReceive* r = _modelShadowReceiveList;
-    ShadowReceive* slot;
-    u32 j;
     u32 i;
-    u32 k;
-    _GSmodel* m;
 
-    for (j = 0; j < 5; j++) {
-    slot = &r[j];
-        if (slot->model != 0) {
-            GSgfxTokenWaitForClearAndReset(&slot->unk52);
-            if (slot->model != 0) {
-                GSgfxTokenWaitForClearAndReset(&slot->model->token);
+    for (i = 0; i < 5; i++) {
+        if (_modelShadowReceiveList[i].model != 0) {
+            GSgfxTokenWaitForClearAndReset(&_modelShadowReceiveList[i].unk52);
+            if (_modelShadowReceiveList[i].model != 0) {
+                GSgfxTokenWaitForClearAndReset(&_modelShadowReceiveList[i].model->token);
             }
         }
     }
-    if (_modelShadowActiveCount != 0) {
-        _layerResetD90(layer);
-        layer->FlushState();
-        HSD_StateInvalidate(-1);
-        for (i = 0; i < 5; i++, r++) {
-            if (r->model == 0) {
-                if (_shadowHasTexture(r->shadow)) {
-                    GSgfxRenderWaitForDrawComplete();
-                    HSD_ShadowFreeTexture(r->shadow);
-                }
-                r->active = 0;
-            } else if (r->model->flags & 1) {
-                Vec avg;
-                Vec eye;
-                Vec tmp;
-                Vec up;
-                HSD_ViewingRect rect;
-                ShadowNode* node;
-                u32 type;
-                f32 dist;
+    if (_modelShadowActiveCount == 0) {
+        return;
+    }
+    _layerResetD90(layer);
+    layer->FlushState();
+    HSD_StateInvalidate(-1);
+    for (i = 0; i < 5; i++) {
+        ShadowReceive* r = &_modelShadowReceiveList[i];
+        HSD_ViewingRect rect;
+        ShadowVolume volume;
+        Vec avg;
+        Vec eye;
+        Vec tmp;
+        Vec up;
+        Vec shadowSize;
+        Vec size;
+        Vec pos;
+        u32 j;
+        _GSmodel* m;
+        u32 count;
+        f32 dist;
+        ShadowNode* node;
 
-                avg.x = 0.0f;
-                avg.y = 0.0f;
-                avg.z = 0.0f;
-                j = 0;
-                for (k = 0; k < 16; k++) {
-                    m = r->receivers[k];
-                    if (m != 0 && (m->flags & 1)) {
-                        HSD_ShadowAddObject(r->shadow, modelGetRenderJObj(m));
-                        GSboundGetWorldPosition(m->bound, &tmp);
-                        PSVECAdd(&avg, &tmp, &avg);
-                        j++;
-                    }
-                }
-                if (j == 0) {
-                    r->active = 0;
-                    continue;
-                }
-                switch (_shadowLightType(r->light)) {
-                case 1:
-                    HSD_CObjSetProjectionType(r->shadow->cobj, 3);
-                    break;
-                case 2:
-                case 3:
-                    HSD_CObjSetProjectionType(r->shadow->cobj, 2);
-                    break;
-                }
-                if ((f32)j != 0.0f) {
-                    PSVECScale(&avg, &avg, 1.0f / (f32)j);
-                }
-                HSD_CObjSetInterest(r->shadow->cobj, &avg);
-                HSD_ShadowCopyLightPos(r->shadow, ((GSlightHead*)r->light)->lobj, 30.0f);
-                HSD_CObjSetNear(r->shadow->cobj, 0.1f);
-                HSD_CObjSetFar(r->shadow->cobj, 3000.0f);
-                dist = HSD_CObjGetEyeDistance(r->shadow->cobj);
-                if (_shadowClassify(dist) == 1 || dist < 0.1f) {
-                    HSD_ShadowDeleteObject(r->shadow, 0);
-                    continue;
-                }
-                HSD_CObjGetEyePosition(r->shadow->cobj, &eye);
-                HSD_CObjGetUpVector(r->shadow->cobj, &up);
-                type = _shadowLightType(r->light);
-                HSD_ViewingRectInit(&rect, &eye, &avg, &up, type != 1);
-                for (node = r->shadow->objects; node != 0; node = node->next) {
-                    m = GSmodelSearchModelList(node->jobj);
-                    if (m != 0) {
-                        GSboundGetWorldPosition(m->bound, &tmp);
-                        if (!GSboundHasAnimData(m->bound)) {
-                            Vec size;
-                            f32 largest;
-                            u32 n;
-                            f32 e;
-
-                            GSboundGetSize((GSbound*)m->bound, &size, 1, 1);
-                            if (size.y > (largest = size.x)) {
-                                largest = size.y;
-                            }
-                            if (size.z > largest) {
-                                largest = size.z;
-                            }
-                            n = GC_F2U32((f32)ceil(largest));
-                            e = _modelShadowBoundExpansion;
-                            e += (f32)n;
-                            if (e > 0.1f) {
-                                HSD_ViewingRectAddRect(&rect, &tmp, e, -e, -e, e);
-                            }
-                        } else {
-                            ShadowVolume volume;
-                            Vec size;
-                            f32 y;
-
-                            if (m->flags2 & 4) {
-                                GSvec pos;
-                                GSmodelGetPosition(m, &pos);
-                                y = pos.y;
-                            } else {
-                                y = m->groundPlane;
-                            }
-                            GSboundGetShadowVolume(&volume, m->bound, &eye, y);
-                            GSboundGetShadowSize(&size, &volume, &eye, &avg, &up);
-                            PSVECScale(&size, &size, 0.5f);
-                            HSD_ViewingRectAddRect(&rect, &tmp, size.z, -size.z, -size.x, size.x);
-                        }
-                    }
-                }
-                if (HSD_ViewingRectCheck(&rect) != 0) {
-                    HSD_ShadowSetViewingRect(r->shadow, rect.a, rect.b, rect.c, rect.d);
-                } else {
-                    f32 e = (f32)r->sizeMax + _modelShadowBoundExpansion;
-                    if (e > 0.1f) {
-                        HSD_ShadowSetViewingRect(r->shadow, e, -e, -e, e);
-                    }
-                }
-                {
-                    HSD_Shadow* shadow = r->shadow;
-                    shade = 255 - _modelShadowIntensity;
-                    if (shadow == 0) {
-                        __assert("shadow.h", 0x6c, "shadow");
-                    }
-#ifdef __MWERKS__
-                    shadow->intensity = shade;
-#else
-                    HSD_ShadowPCSetIntensity(shadow, shade);
-#endif
-                }
-                HSD_ShadowSetSize(r->shadow, _modelShadowXsize, _modelShadowYsize);
-                r->active = 1;
-                if (!_shadowHasTexture(r->shadow)) {
-                    GSlogWrite("*** GSmodel shadow texture memory unavailable, skipping rendering\n");
-                } else {
-                    _layerResetD90(layer);
-                    layer->FlushState();
-                    HSD_ShadowRender(r->shadow);
-                    HSD_ShadowCopyTex(r->shadow);
-                    layer->InvalidateState();
-                    r->unk52 = layer->tokenMark();
-                }
-                HSD_ShadowDeleteObject(r->shadow, 0);
+        if (r->model == 0) {
+            if (_shadowHasTexture(r->shadow)) {
+                GSgfxRenderWaitForDrawComplete();
+                HSD_ShadowFreeTexture(r->shadow);
+            }
+            r->active = 0;
+            continue;
+        }
+        if (!(r->model->flags & 1)) {
+            continue;
+        }
+        count = 0;
+        avg.x = 0.0f;
+        avg.y = 0.0f;
+        avg.z = 0.0f;
+        for (j = 0; j < 16; j++) {
+            m = r->receivers[j];
+            if (m != 0 && (m->flags & 1)) {
+                HSD_ShadowAddObject(r->shadow, modelGetRenderJObj(m));
+                GSboundGetWorldPosition(m->bound, &tmp);
+                PSVECAdd(&avg, &tmp, &avg);
+                count++;
             }
         }
-        (*(u32*)&layer->flags) |= 0x10000000;
-        (*(u32*)&layer->flags) |= 0x20000000;
+        if (count == 0) {
+            r->active = 0;
+            continue;
+        }
+        switch (_shadowLightType(r->light)) {
+        case 1:
+            HSD_CObjSetProjectionType(r->shadow->cobj, 3);
+            break;
+        case 2:
+        case 3:
+            HSD_CObjSetProjectionType(r->shadow->cobj, 2);
+            break;
+        }
+        if ((f32)count != 0.0f) {
+            PSVECScale(&avg, &avg, 1.0f / (f32)count);
+        }
+        HSD_CObjSetInterest(r->shadow->cobj, &avg);
+        HSD_ShadowCopyLightPos(r->shadow, ((GSlightHead*)r->light)->lobj, 30.0f);
+        HSD_CObjSetNear(r->shadow->cobj, 0.1f);
+        HSD_CObjSetFar(r->shadow->cobj, 3000.0f);
+        dist = HSD_CObjGetEyeDistance(r->shadow->cobj);
+        if (_shadowClassify(dist) == 1 || dist < 0.1f) {
+            HSD_ShadowDeleteObject(r->shadow, 0);
+            continue;
+        }
+        HSD_CObjGetEyePosition(r->shadow->cobj, &eye);
+        HSD_CObjGetUpVector(r->shadow->cobj, &up);
+        HSD_ViewingRectInit(&rect, &eye, &avg, &up, _shadowLightType(r->light) != 1);
+        for (node = r->shadow->objects; node != 0; node = node->next) {
+            m = GSmodelSearchModelList(node->jobj);
+            if (m == 0) {
+                continue;
+            }
+            GSboundGetWorldPosition(m->bound, &tmp);
+            if (!GSboundHasAnimData(m->bound)) {
+                f32 largest;
+                u32 n;
+                u32 k;
+                f32 e;
+
+                GSboundGetSize((GSbound*)m->bound, &size, 1, 1);
+                largest = size.x;
+                for (k = 1; k < 3; k++) {
+                    if (((f32*)&size)[k] > largest) {
+                        largest = ((f32*)&size)[k];
+                    }
+                }
+                n = GC_F2U32((f32)ceil(largest));
+                e = _modelShadowBoundExpansion;
+                e += (f32)n;
+                if (e > 0.1f) {
+                    HSD_ViewingRectAddRect(&rect, &tmp, e, -e, -e, e);
+                }
+            } else {
+                f32 y;
+
+                if (m->flags2 & 4) {
+                    GSmodelGetPosition(m, (GSvec*)&pos);
+                    y = pos.y;
+                } else {
+                    y = m->groundPlane;
+                }
+                GSboundGetShadowVolume(&volume, m->bound, &eye, y);
+                GSboundGetShadowSize(&shadowSize, &volume, &eye, &avg, &up);
+                PSVECScale(&shadowSize, &shadowSize, 0.5f);
+                HSD_ViewingRectAddRect(&rect, &tmp, shadowSize.z, -shadowSize.z, -shadowSize.x, shadowSize.x);
+            }
+        }
+        if (HSD_ViewingRectCheck(&rect) != 0) {
+            HSD_ShadowSetViewingRect(r->shadow, rect.a, rect.b, rect.c, rect.d);
+        } else {
+            f32 e = (f32)r->sizeMax + _modelShadowBoundExpansion;
+            if (e > 0.1f) {
+                HSD_ShadowSetViewingRect(r->shadow, e, -e, -e, e);
+            }
+        }
+        _shadowSetIntensity(r->shadow, 255 - _modelShadowIntensity);
+        HSD_ShadowSetSize(r->shadow, _modelShadowXsize, _modelShadowYsize);
+        r->active = 1;
+        if (!_shadowHasTexture(r->shadow)) {
+            GSlogWrite("*** GSmodel shadow texture memory unavailable, skipping rendering\n");
+        } else {
+            _layerResetD90(layer);
+            layer->FlushState();
+            HSD_ShadowRender(r->shadow);
+            HSD_ShadowCopyTex(r->shadow);
+            layer->InvalidateState();
+            r->unk52 = layer->tokenMark();
+        }
+        HSD_ShadowDeleteObject(r->shadow, 0);
     }
+    (*(u32*)&layer->flags) |= 0x10000000;
+    (*(u32*)&layer->flags) |= 0x20000000;
 }
 
 static inline s32 _shadowFindReceiver(ShadowReceive* slot, _GSmodel* what)
@@ -869,24 +905,27 @@ static inline bool _shadowTryReceiver(_GSmodel* model, u32 index)
     return _modelShadowAddAsNewReceiver(caster, model, light, (GSbound*)model->bound);
 }
 
+static inline void _shadowClearReceivers(void)
+{
+    u32 i;
+    u32 j;
+    for (i = 0; i < 5; i++) {
+        _modelShadowReceiveList[i].active = 0;
+        _modelShadowReceiveList[i].model = 0;
+        _modelShadowReceiveList[i].unk52 = 0;
+        for (j = 0; j < 16; j++) {
+            _modelShadowReceiveList[i].receivers[j] = 0;
+        }
+    }
+}
+
 void modelShadowUpdate(void)
 {
     u32 k;
     _GSmodel* model;
-    u32 j;
-    ShadowReceive* slot;
-    u32 i;
 
     GSgfxProjectSetupParameters();
-    slot = _modelShadowReceiveList;
-    for (i = 0; i < 5; i++, slot++) {
-        slot->active = 0;
-        slot->model = 0;
-        slot->unk52 = 0;
-        for (j = 0; j < 16; j++) {
-            slot->receivers[j] = 0;
-        }
-    }
+    _shadowClearReceivers();
     _modelShadowActiveCount = 0;
     for (model = _modelTopPtr; model != 0; model = model->next) {
         bool visible;

@@ -122,6 +122,44 @@ static inline u32 getRate(u16 place) {
     return getRateID(place, GSflagGet(esabadata[place].flagID));
 }
 
+static inline EsaTable* getTable32(u32 place) {
+    if (place >= *esabadata_number) {
+        return 0;
+    }
+    return *esabadata[place].table;
+}
+
+static inline u32 getRateAt(u32 place, s32 index) {
+    EsaTable* t = getTable32(place);
+    return t ? t->entries[index].rate : 0;
+}
+
+static inline u16 getEntryID32(u32 place, s32 index) {
+    EsaTable* t = getTable32(place);
+    if (t != 0) {
+        return t->entries[index].id;
+    }
+    return 0;
+}
+
+static inline u16 getMax32(u32 place) {
+    EsaTable* t = getTable32(place);
+    if (t != 0) {
+        return t->head->count;
+    }
+    return 0;
+}
+
+static inline s32 findPokemonIndex(u16 place) {
+    u16 max = getMax32(place);
+    for (s32 i = 0; i < max; i++) {
+        if (getEntryID32(place, i) == GSflagGet(esabadata[place].flagID)) {
+            return i;
+        }
+    }
+    return 0;
+}
+
 static inline u32 getNum(s32 place) {
     return GSflagGet(esabadata[place].flagNum);
 }
@@ -203,20 +241,32 @@ PCRET(u16) esabaGetPokemonMax(u16 place) {
 
 u32 esabaGetDigestRate(u32 place) {
     u16 p = place;
-    return getRate(p);
+    u16 species = GSflagGet(esabadata[p].flagID);
+    if (species == esabapokemondata_EX[0].id) {
+        return esabapokemondata_EX[0].rate;
+    }
+    if (species == esabapokemondata_EX[1].id) {
+        return esabapokemondata_EX[1].rate;
+    }
+    return getRateAt(p, findPokemonIndex(p));
 }
 
 u32 esabaGetEsaItemNum(void) {
     return itemQuantity__4HeroFUs(getHeroPtr__4HeroFv(), 0x1FF);
 }
 
-s32 esabaGet(s32 place) {
-    s32 left;
-    s32 num = getNum(place);
+static inline void addNum(s32 place, s32 add) {
+    s32 number = getNum(place);
+    number += add;
+    setNum(place, number);
+}
 
-    if (menuPanelInputNumber(0, &num, 0, num, 1)) {
-        left = -num;
-        setNum(place, getNum(place) + left);
+s32 esabaGet(s32 place) {
+    s32 esaNum = GSflagGet(esabadata[place].flagNum);
+    s32 num = esaNum;
+
+    if (menuPanelInputNumber(0, &num, 0, esaNum, 1)) {
+        addNum(place, -num);
         return num;
     }
     return 0;
@@ -426,26 +476,33 @@ static void _esabaCallBackAppFunc(u16 place, FootStepCounter, s32 amount) {
 }
 
 static void _esabaCallBackEsaFunc(u16 place, FootStepCounter, s32 amount) {
+    u16 species = GSflagGet(esabadata[place].flagID);
     u32 steps;
     u32 rate;
     u32 left;
-    u16 id = GSflagGet(esabadata[place].flagID);
 
-    if (!GSflagTest(esabadata[place].flag14)) {
-        rate = getRateID(place, id);
-        steps = GSflagGet(esabadata[place].flag8);
-        steps += amount;
-        if (steps >= rate) {
-            steps -= rate;
-            left = GSflagGet(esabadata[place].flagNum) - 1;
-            if (left == 0) {
-                GSflagSet(esabadata[place].flagID, 0);
-                GSflagSet(esabadata[place].flag4, 0);
-            }
-            GSflagSet(esabadata[place].flagNum, left);
-        }
-        GSflagSet(esabadata[place].flag8, (u16)steps);
+    if (GSflagTest(esabadata[place].flag14)) {
+        return;
     }
+    if (species == esabapokemondata_EX[0].id) {
+        rate = esabapokemondata_EX[0].rate;
+    } else if (species == esabapokemondata_EX[1].id) {
+        rate = esabapokemondata_EX[1].rate;
+    } else {
+        rate = getRateAt(place, findPokemonIndex(place));
+    }
+    steps = GSflagGet(esabadata[place].flag8);
+    steps += amount;
+    if (steps >= rate) {
+        steps -= rate;
+        left = GSflagGet(esabadata[place].flagNum) - 1;
+        if (left == 0) {
+            GSflagSet(esabadata[place].flagID, 0);
+            GSflagSet(esabadata[place].flag4, 0);
+        }
+        GSflagSet(esabadata[place].flagNum, left);
+    }
+    GSflagSet(esabadata[place].flag8, (u16)steps);
 }
 
 static void _esabaAppearPokemon(u16 place) {

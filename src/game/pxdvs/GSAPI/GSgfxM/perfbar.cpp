@@ -136,13 +136,13 @@ static inline PerfFrame* perfLast() {
 }
 
 extern "C" {
-inline GSgfxCol* GSgfxPerfColorToGSgfxCol(u32 color) {
+inline GSgfxCol GSgfxPerfColorToGSgfxCol(u32 color) {
     static GSgfxCol c;
-    c.b = color;
-    c.g = color >> 8;
-    c.r = color >> 16;
+    c.b = color & 0xFF;
+    c.g = (color >> 8) & 0xFF;
+    c.r = (color >> 16) & 0xFF;
     c.a = 0xFF;
-    return &c;
+    return c;
 }
 
 static inline void GSgfxColToPrimCol(PrimCol* pc, GSgfxCol col) {
@@ -252,7 +252,7 @@ void GSgfxPerfbarRender(GSgfxLayer* layer) {
             rgb = 0xFFFF00;
         }
         PrimCol pc;
-        GSgfxColToPrimCol(&pc, *GSgfxPerfColorToGSgfxCol(rgb));
+        GSgfxColToPrimCol(&pc, GSgfxPerfColorToGSgfxCol(rgb));
         next = x + _perfPixelSkip;
         GSprimDraw2DHLine(pc, x, next, 455.0f);
         GSprimDraw2DVLine(pc, x, 450.0f, 455.0f);
@@ -264,8 +264,8 @@ void GSgfxPerfbarRender(GSgfxLayer* layer) {
     if (_perfLastFrame.gpuTotal > worst) {
         worst = _perfLastFrame.gpuTotal;
     }
-    GSprimDraw2DQuadWH(*GSgfxPerfColorToGSgfxCol(0x008080), 20.0f, 446.0f, _perfPixelSkip * (s32)(0.9999f + worst), 5.0f);
-    GSprimDraw2DQuadWH(*GSgfxPerfColorToGSgfxCol(0x00FFFF), 20.0f, 446.0f, _perfPixelSkip * _perfLastFrame.gpuTotal, 5.0f);
+    GSprimDraw2DQuadWH(GSgfxPerfColorToGSgfxCol(0x008080), 20.0f, 446.0f, _perfPixelSkip * (s32)(0.9999f + worst), 5.0f);
+    GSprimDraw2DQuadWH(GSgfxPerfColorToGSgfxCol(0x00FFFF), 20.0f, 446.0f, _perfPixelSkip * _perfLastFrame.gpuTotal, 5.0f);
     {
         u32 j;
         PerfFrame* f = perfLast();
@@ -274,7 +274,7 @@ void GSgfxPerfbarRender(GSgfxLayer* layer) {
             f32 cur = _perfPixelSkip * f->gpuTimes[j];
             f32 w = cur - prev;
             if ((s32)w >= 1) {
-                GSprimDraw2DQuadWH(*GSgfxPerfColorToGSgfxCol(f->gpuColors[j - 1]), 20.0f + prev, 446.0f, w, 5.0f);
+                GSprimDraw2DQuadWH(GSgfxPerfColorToGSgfxCol(f->gpuColors[j - 1]), 20.0f + prev, 446.0f, w, 5.0f);
             }
             prev = cur;
             if (cur > 640.0f) {
@@ -282,7 +282,7 @@ void GSgfxPerfbarRender(GSgfxLayer* layer) {
             }
         }
     }
-    GSprimDraw2DQuadWH(*GSgfxPerfColorToGSgfxCol(0xFFFFFF), 20.0f, 440.0f, _perfPixelSkip * _perfLastFrame.cpuTotal, 5.0f);
+    GSprimDraw2DQuadWH(GSgfxPerfColorToGSgfxCol(0xFFFFFF), 20.0f, 440.0f, _perfPixelSkip * _perfLastFrame.cpuTotal, 5.0f);
     {
         f = perfLast();
         f32 prev = _perfPixelSkip * f->cpuTimes[0];
@@ -290,7 +290,7 @@ void GSgfxPerfbarRender(GSgfxLayer* layer) {
             f32 cur = _perfPixelSkip * f->cpuTimes[j];
             f32 w = cur - prev;
             if ((s32)w >= 1) {
-                GSprimDraw2DQuadWH(*GSgfxPerfColorToGSgfxCol(f->cpuColors[j - 1]), 20.0f + prev, 440.0f, w, 5.0f);
+                GSprimDraw2DQuadWH(GSgfxPerfColorToGSgfxCol(f->cpuColors[j - 1]), 20.0f + prev, 440.0f, w, 5.0f);
             }
             prev = cur;
             if (cur > 640.0f) {

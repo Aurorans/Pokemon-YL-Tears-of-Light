@@ -698,6 +698,7 @@ void GSboundGetSize(GSbound* b, Vec* size, bool scale, bool rot)
     Vec v;
     Quaternion q;
     Vec diff;
+    Vec orig;
     f32 sz;
     f32 sy;
     f32 sx;
@@ -748,15 +749,11 @@ void GSboundGetSize(GSbound* b, Vec* size, bool scale, bool rot)
     default:
         return;
     }
-    sx = size->x;
-    sy = size->y;
-    sz = size->z;
+    orig = *size;
     PSMTXMultVec(m, size, size);
     for (s32 i_loop = 0; i_loop < 3; i_loop++) {
         f32* p = &v.x + i_loop;
-        v.x = sx;
-        v.y = sy;
-        v.z = sz;
+        v = orig;
         *p *= -1.0f;
         PSMTXMultVec(m, &v, &v);
         if (v.x < 0.0f) {

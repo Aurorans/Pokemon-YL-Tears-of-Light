@@ -193,6 +193,10 @@ struct FlashMenu {
     void BlendShapeRecord(_SHAPERECORD* out, _SHAPERECORD* a, _SHAPERECORD* b, f32 t);
     u32 GetPlayFrame();
     void SetPlayFrame(u32 f);
+    inline void ResetPlacements();
+    inline void ResetSpriteDisplay(u32 sprite, u32 d);
+    inline void ResetDisplays();
+    inline void AdvanceFrame();
 
     inline void runTags(u32 frameNo);
     inline u8* fixup(u8*& p, u8* base) {
@@ -301,43 +305,47 @@ inline void FlashMenu::runTags(u32 frameNo) {
     }
 }
 
+inline void FlashMenu::ResetPlacements() {
+    s32 i;
+    DepthEntry* d = depth;
+    FlashHeader* hdr = (FlashHeader*)data;
+    for (i = 0; i < hdr->numDepth; i++) {
+        d->ratio = 0.0f;
+        d->clipDepth = 0;
+        d->place = 0;
+        flcalcUnitCxform(d->cxform);
+        ++d;
+    }
+}
+
+inline void FlashMenu::AdvanceFrame() {
+    u32 next = curTime;
+    if (stopFlag == 0) {
+        u32 rate = GSgfxVideoGetVsyncRate();
+        u32 dt = timeGetLastFrameTime();
+        if (dt >= 10) dt = 1;
+        if (dt == 0) fps = (f32)rate;
+        else fps = (f32)rate / (f32)dt;
+        next += dt;
+        if (next > loopEnd) {
+            if (loopFlag != 0) {
+                next = loopStart;
+                ResetPlacements();
+            } else {
+                next = loopEnd;
+            }
+        }
+        curTime = next;
+    }
+}
+
 void FlashMenu::Draw(tagWINDOW_WORK* w, tagSPRITE_WORK* s) {
-    u32 rate;
-    u32 dt;
-    FlashHeader* hdr;
-    DepthEntry* d;
-    u32 next;
-    int i;
     if (dict != 0) {
-        i = winSpriteGetLayerID(w, s);
+        int i = winSpriteGetLayerID(w, s);
         GSgfxLayerSetActive(i);
         GSgfxLayerFindByID(i);
         DrawSub((GSgfxLayerID)i, w, s);
-        next = curTime;
-        if (stopFlag == 0) {
-            rate = GSgfxVideoGetVsyncRate();
-            dt = timeGetLastFrameTime();
-            if (dt >= 10) dt = 1;
-            if (dt == 0) fps = (f32)rate;
-            else fps = (f32)rate / (f32)dt;
-            next += dt;
-            if (next > loopEnd) {
-                if (loopFlag != 0) {
-                    next = loopStart;
-                    d = depth;
-                    hdr = (FlashHeader*)data;
-                    for (i = 0; i < hdr->numDepth; d++, i++) {
-                        d->ratio = 0.0f;
-                        d->clipDepth = 0;
-                        d->place = 0;
-                        flcalcUnitCxform(d->cxform);
-                    }
-                } else {
-                    next = loopEnd;
-                }
-            }
-            curTime = next;
-        }
+        AdvanceFrame();
         GSgfxLayerSetActive(7);
     }
 }
@@ -356,44 +364,59 @@ static inline void flResetDepthEntries(DepthEntry* d, FlashHeader* hdr) {
     }
 }
 
-void FlashMenu::Update() {
-    int j;
-    SpriteTab* st;
-    FlashHeader* hdr;
-    int i;
-    DepthEntry* d;
-    s32 off;
-    if (dict != 0) {
-        d = depth;
-        hdr = (FlashHeader*)data;
-        flResetDepthEntries(d, hdr);
-        for (i = off = 0; i < hdr->numChars; i++, off += FL_SPRITE_SIZE) {
-            for (j = 0; j < hdr->numDepth; j++) {
-                st = (SpriteTab*)((u8*)sprites + off);
-                st->depth[j].charId = 0;
-                st->depth[j].ratio = 0.0f;
-                st->depth[j].clipDepth = 0;
-                st->depth[j].place = 0;
-                st->depth[j].flags = 0;
-                flcalcUnitMatrix2(st->depth[j].matrix);
-                flcalcUnitCxform(st->depth[j].cxform);
-            }
-        }
-        GSprimSetup2DRender(0);
-        GSprimSetBlendMode(1);
-        u32 t = curTime;
-        if (AT(u16, data, 6) > t) {
-            pos = startPos;
-            frame = t;
-            u8* p = data + pos;
-            inSprite = 0;
-            for (;;) {
-                if (ParseTag(AT(u32, p, 0), AT(u32, p, 4), false, false, false) != 0) break;
-                p = data + pos;
-            }
-        }
-        drawCount = 0;
+inline void FlashMenu::ResetSpriteDisplay(u32 sprite, u32 d) {
+    SpriteTab* st = (SpriteTab*)((u8*)sprites + sprite * FL_SPRITE_SIZE);
+    st->depth[d].charId = 0;
+    st->depth[d].ratio = 0.0f;
+    st->depth[d].clipDepth = 0;
+    st->depth[d].place = 0;
+    st->depth[d].flags = 0;
+    flcalcUnitMatrix2(st->depth[d].matrix);
+    flcalcUnitCxform(st->depth[d].cxform);
+}
+
+inline void FlashMenu::ResetDisplays() {
+    s32 i;
+    DepthEntry* d = depth;
+    FlashHeader* hdr = (FlashHeader*)data;
+    s32 j;
+    for (i = 0; i < hdr->numDepth; i++) {
+        d->clipDepth = 0;
+        d->place = 0;
+        d->charId = 0;
+        d->ratio = 0.0f;
+        flcalcUnitCxform(d->cxform);
+        flcalcUnitMatrix2(d->matrix);
+        ++d;
     }
+    for (i = 0; i < hdr->numChars; i++) {
+        for (j = 0; j < hdr->numDepth; j++) {
+            ResetSpriteDisplay(i, j);
+        }
+    }
+}
+
+void FlashMenu::Update() {
+    u32 t;
+    if (dict == 0) {
+        return;
+    }
+    ResetDisplays();
+    GSprimSetup2DRender(0);
+    GSprimSetBlendMode(1);
+    t = curTime;
+    if (AT(u16, data, 6) > t) {
+        u8* p;
+        pos = startPos;
+        frame = t;
+        p = data + pos;
+        inSprite = 0;
+        for (;;) {
+            if (ParseTag(AT(u32, p, 0), AT(u32, p, 4), false, false, false) != 0) break;
+            p = data + pos;
+        }
+    }
+    drawCount = 0;
 }
 #pragma pop
 
@@ -532,24 +555,18 @@ void FlashMenu::Release() {
 }
 
 void FlashMenu::InitDataPointer() {
-    SpriteTab* st;
-    int j;
-    DepthEntry* d;
-    FlashHeader* hdr;
+    CharEntry* c = dict;
+    DepthEntry* d = depth;
+    FlashHeader* hdr = GetHeader();
     s32 i;
-    CharEntry* c;
-    s32 off;
-    c = dict;
-    d = depth;
-    hdr = GetHeader();
-    i = 0;
-    while (i < 0xC8) {
+    s32 sprite;
+    s32 dpt;
+    for (i = 0; i < 0xC8; i++) {
         c->type = 0;
         c->data = 0;
-        c++;
-        i++;
+        ++c;
     }
-    for (i = 0; i < hdr->numDepth; d++, i++) {
+    for (i = 0; i < hdr->numDepth; i++) {
         d->clipDepth = 0;
         d->place = 0;
         d->charId = 0;
@@ -557,17 +574,11 @@ void FlashMenu::InitDataPointer() {
         d->flags = 0;
         flcalcUnitCxform(d->cxform);
         flcalcUnitMatrix2(d->matrix);
+        ++d;
     }
-    for (i = 0, off = 0; i < hdr->numChars; i++, off += FL_SPRITE_SIZE) {
-        for (j = 0; j < hdr->numDepth; j++) {
-            st = (SpriteTab*)((u8*)sprites + off);
-            st->depth[j].charId = 0;
-            st->depth[j].ratio = 0.0f;
-            st->depth[j].clipDepth = 0;
-            st->depth[j].place = 0;
-            st->depth[j].flags = 0;
-            flcalcUnitMatrix2(st->depth[j].matrix);
-            flcalcUnitCxform(st->depth[j].cxform);
+    for (sprite = 0; sprite < hdr->numChars; sprite++) {
+        for (dpt = 0; dpt < hdr->numDepth; dpt++) {
+            ResetSpriteDisplay(sprite, dpt);
         }
     }
 }

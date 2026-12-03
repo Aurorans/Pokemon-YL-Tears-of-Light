@@ -502,7 +502,8 @@ static s32 _menuPokemonStatusSub(u8 flags, FIGHT_TRAINER* trainer, Pokemon* poke
 
 static s32 _menuPokemonStatusChangeSubMenu(CURSOR cursor) {
     static int sub_menu_id[4] = { 0x5F, 0x60, 0x62, 0x63 };
-    int id = 0;
+    u32 i;
+    s32 id = 0;
     if (!_menuStatus.pokemon) {
         return -1;
     }
@@ -520,12 +521,12 @@ static s32 _menuPokemonStatusChangeSubMenu(CURSOR cursor) {
         id = 0x63;
         break;
     }
-    for (u32 i = 0; i < 4; i++) {
-        if (id == sub_menu_id[i]) {
-            if (!menuIsCheck(id)) {
+    for (i = 0; i < 4; i++) {
+        if ((s32)sub_menu_id[i] == id) {
+            if (menuIsCheck(id) == 0) {
                 menuOpen(id, 0);
             }
-        } else if (menuIsCheck(sub_menu_id[i])) {
+        } else if (menuIsCheck((s32)sub_menu_id[i]) != 0) {
             menuClose(sub_menu_id[i]);
         }
     }
@@ -1061,9 +1062,9 @@ void menuPokemonStatusDrawTitle(tagWINDOW_WORK* win, tagSPRITE_WORK* sprite) {
         break;
     }
     case 0x81D: {
-        x = GSmsgGetRect(sprite->msgId) >> 16;
+        s32 width = (s16)(GSmsgGetRect(sprite->msgId) >> 16);
         msgctrlSetValue(0x5F, (u8)pokemonGetStatus(pk, 0, 0x7A, 0));
-        GSmsgPrintRect(winSpriteGetLayerID(win, sprite), x + 3, 0, sprite->w, sprite->h, color, 0x4351);
+        GSmsgPrintRect(winSpriteGetLayerID(win, sprite), width + 3, 0, sprite->w, sprite->h, color, 0x4351);
         break;
     }
     case 0x81E:
@@ -1385,20 +1386,23 @@ void menuPokemonStatusDrawStatus(tagWINDOW_WORK* win, tagSPRITE_WORK* sprite) {
         GSmsgPrintRect(winSpriteGetLayerID(win, sprite), 0, 0, sprite->w, sprite->h, color, 0x4276);
         break;
     case 0x25F: {
-        s32 x = (s16)(GSmsgGetRect(sprite->msgId) >> 16);
+        x = (s16)(GSmsgGetRect(sprite->msgId) >> 16);
         if (pokemonIsDarkPokemon(pk) == 1) {
             GSmsgPrint2(winSpriteGetLayerID(win, sprite), x, 0, color, 0x3AD4);
-        } else {
+            break;
+        }
+        val = (u16)pokemonGetStatus(pk, 0, 0x75, 0);
+        {
+            s32 px = x;
+            u32 div = 10000;
             s32 i;
-            u32 div;
-            val = (u16)pokemonGetStatus(pk, 0, 0x75, 0);
-            div = 10000;
             for (i = 0; i < 5; i++) {
-                u32 digit = val / div;
-                val = val % div;
-                div = div / 10;
-                msgctrlSetValue(0x34, digit);
-                GSmsgPrint2(winSpriteGetLayerID(win, sprite), x + i * 13, 0, color, 0x426F);
+                s32 cur = val / div;
+                val -= cur * div;
+                div /= 10;
+                msgctrlSetValue(0x34, cur);
+                GSmsgPrint2(winSpriteGetLayerID(win, sprite), px, 0, color, 0x426F);
+                px += 13;
             }
         }
         break;
@@ -1973,51 +1977,56 @@ void _menuPokemonStatusMakeRibbon(Pokemon* pokemon, RIBBON_WORK* work) {
         { 0xA8, 0x19, 1 }, { 0xA9, 0x1A, 1 }, { 0xAA, 0x1B, 1 }, { 0xAB, 0x1C, 1 },
         { 0xAC, 0x1D, 1 }, { 0xAD, 0x1E, 1 }, { 0xAE, 0x1F, 1 },
     };
-    u32 k;
-    s32 j;
-    int n;
-    int idx;
-    int count;
-    int i;
-    for (i = 0; i < 4; i++) {
-        for (j = 0; j < 9; j++) {
-            work->grid[j][i] = -1;
+    s32 column;
+    u32 kind;
+    s32 count;
+    s32 index;
+    s32 i;
+    s32 row;
+    for (row = 0; row < 4; row++) {
+        for (column = 0; column < 9; column++) {
+            work->grid[column][row] = -1;
         }
     }
-    idx = 0;
-    for (k = 0; k < 10; k++) {
-        n = pokemonGetStatus(pokemon, 0, ribbon_mapping_tbl[k].id, 0);
-        if (n > ribbon_mapping_tbl[k].max) {
-            n = ribbon_mapping_tbl[k].max;
+
+    index = 0;
+    for (kind = 0; kind < 10; kind++) {
+        count = pokemonGetStatus(pokemon, 0, ribbon_mapping_tbl[kind].id, 0);
+        if (count > ribbon_mapping_tbl[kind].max) {
+            count = ribbon_mapping_tbl[kind].max;
         }
-        if (n != 0) {
-            for (i = 0; i < n; i++) {
-                work->grid[idx % 9][idx / 9] = ribbon_mapping_tbl[k].start + i;
-                idx++;
+        if (count != 0) {
+            for (i = 0; i < count; i++) {
+                column = index % 9;
+                row = index / 9;
+                work->grid[column][row] = (s8)(ribbon_mapping_tbl[kind].start + i);
+                index++;
             }
         } else {
-            idx += ribbon_mapping_tbl[k].max;
+            index += ribbon_mapping_tbl[kind].max;
         }
     }
-    idx = 0;
-    for (k = 0; k < 7; k++) {
-        n = pokemonGetStatus(pokemon, 0, exribbon_mapping_tbl[k].id, 0);
-        if (n > exribbon_mapping_tbl[k].max) {
-            n = exribbon_mapping_tbl[k].max;
+
+    index = 0;
+    for (kind = 0; kind < 7; kind++) {
+        count = pokemonGetStatus(pokemon, 0, exribbon_mapping_tbl[kind].id, 0);
+        if (count > exribbon_mapping_tbl[kind].max) {
+            count = exribbon_mapping_tbl[kind].max;
         }
-        if (n != 0) {
-            for (i = 0; i < n; i++) {
-                work->grid[idx][3] = exribbon_mapping_tbl[k].start + i;
-                idx++;
+        if (count != 0) {
+            for (i = 0; i < count; i++) {
+                work->grid[index][3] = (s8)(i + exribbon_mapping_tbl[kind].start);
+                index++;
             }
         } else {
-            idx += exribbon_mapping_tbl[k].max;
+            index += exribbon_mapping_tbl[kind].max;
         }
     }
+
     count = 0;
-    for (i = 0; i < 4; i++) {
-        for (j = 0; j < 9; j++) {
-            if (work->grid[j][i] >= 0) {
+    for (kind = 0; kind < 4; kind++) {
+        for (column = 0; column < 9; column++) {
+            if (work->grid[column][kind] >= 0) {
                 count++;
             }
         }
@@ -2166,12 +2175,12 @@ void menuPokemonStatusDrawRibbon(tagWINDOW_WORK* win, tagSPRITE_WORK* sprite) {
         break;
     }
     case 0x229: {
-        s32 idx = (s8)_menuStatus.f1a;
-        if (idx < 0) {
+        if (_menuStatus.f1a < 0) {
             break;
         }
-        s32 col = idx % 9;
-        windowDrawSprite(col * 30, (idx / 9) * 0x34, win, 0x366, 0, winSpriteGetLayerID(win, sprite));
+        int column = _menuStatus.f1a % 9;
+        int row = (int)_menuStatus.f1a / 9;
+        windowDrawSprite((s16)(column * 30), (s16)(row * 52), win, 0x366, 0, winSpriteGetLayerID(win, sprite));
         break;
     }
     case 0x21E:

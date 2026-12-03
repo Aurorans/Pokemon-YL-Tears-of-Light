@@ -226,6 +226,16 @@ static s32 _movieLayerUseCount;
 static s32 _movieLayerID = -1;
 
 static void _movieDaemon();
+static inline void _movieReleaseTextureSets(THPPlayer* p) {
+    u32 i;
+    for (i = 0; i < 3; i++) {
+        if (p->textureSet[i].used == 1) {
+            p->textureSet[i].used = 0;
+            p->textureSet[i].isValid = 0;
+        }
+    }
+}
+
 static void _movieBeforeRender(f32 dt);
 static void _movieRender(GSgfxLayer* layer, GSgfxLayerPass pass);
 static u8 _THPPlayerSetBuffer(__GSmovieStreaming* s);
@@ -651,14 +661,8 @@ static void _movieBeforeRender(f32 dt) {
             __GSmovieStreaming* s = &_movieStreaming[i];
             if (s->state != 0) {
                 THPPlayer* p = movieStreamPlayer(s);
-                u32 j;
                 GSgfxTokenWaitForClearAndReset(&s->token);
-                for (j = 0; j < 3; j++) {
-                    if (p->textureSet[j].used == 1) {
-                        p->textureSet[j].used = 0;
-                        p->textureSet[j].isValid = 0;
-                    }
-                }
+                _movieReleaseTextureSets(p);
             }
         }
     }

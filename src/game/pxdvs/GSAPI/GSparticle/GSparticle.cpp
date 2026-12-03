@@ -2078,81 +2078,95 @@ static void _particleUpdateAttachment(_GSparticleGen* p0) {
 
 extern "C++" {
 #pragma optimize_for_size on
-static void _particlePreUpdate(float frames) {
-    static f32 sysdolRemain = 0.0f;
-    u32 i;
-    _GSparticleBank* bank;
-    s32 perf = GSgfxPerfbarCPUEntry(0x800080);
-    u32 steps;
+static inline GScamera* _genGetCamera(_GSparticleGen* gen) {
+    _GSparticleGenData* data = gen->data;
+    if (data == NULL) {
+        return NULL;
+    }
+    if (gen->native) {
+        if (data != NULL) {
+            return (GScamera*)(*(HSD_CObj**)PEBANK_ENGINE_PTR(data));
+        }
+        return NULL;
+    }
+    return (GScamera*)psGeneratorGetCamera(data->generator);
+}
 
+static inline void _genApplyCamera(_GSparticleGen* gen, GScamera* cam) {
+    _GSparticleGenData* data = gen->data;
+    if (data == NULL) {
+        return;
+    }
+    if (gen->native) {
+        if (data != NULL) {
+            (*(HSD_CObj**)PEBANK_ENGINE_PTR(data)) = (HSD_CObj*)cam;
+        }
+    } else {
+        psGeneratorSetCamera(data->generator, (HSD_CObj*)cam);
+    }
+}
+
+static inline void _bankApplyCamera(_GSparticleBank* bank, GScamera* cam) {
+    if (bank == NULL || bank->active == 0) {
+        return;
+    }
+    bank->camera = (HSD_CObj*)cam;
+    _GSparticleGen* gen;
+    u8 n = bank->genCount;
+    gen = bank->gens;
+    while (n-- != 0) {
+        if (gen->data != NULL) {
+            _genApplyCamera(gen, cam);
+        }
+        gen++;
+    }
+}
+
+static void _particlePreUpdate(float frames) {
+    u32 bankIndex;
+    u32 slot;
+    s32 perf;
+    u32 steps;
+    _GSparticleGen* gen;
+    _GSparticleBank* bank;
+    GScamera* cam;
+    u32 cameraCount;
+    u32 i;
+    static f32 sysdolRemain = 0.0f;
+
+    perf = GSgfxPerfbarCPUEntry(0x800080);
     memset(g_particle_cameras, 0, sizeof(g_particle_cameras));
     g_particle_cameras_count = 0;
-    for (i = 0; i < _particleBankStructCount; i++) {
-        bank = &((_GSparticleBank*)_particleBankStructList)[i];
-        if (bank->active == 1) {
-            HSD_CObj* bankCam = bank->camera;
-            if (bankCam != NULL && GScameraIsValid((GScamera*)bankCam) == 0 && bank != NULL && bank->active != 0) {
-                bank->camera = NULL;
-                u8 n = bank->genCount;
-                _GSparticleGen* gen = bank->gens;
-                while (n--) {
-                    _GSparticleGenData* data = gen->data;
-                    if (data != NULL && gen->data != NULL) {
-                        if (gen->native) {
-                            if (data != NULL) {
-                                (*(HSD_CObj**)PEBANK_ENGINE_PTR(data)) = NULL;
-                            }
-                        } else {
-                            psGeneratorSetCamera(data->generator, NULL);
-                        }
-                    }
-                    gen++;
-                }
+    for (bankIndex = 0; bankIndex < _particleBankStructCount; bankIndex++) {
+        bank = &((_GSparticleBank*)_particleBankStructList)[bankIndex];
+        if (bank->active != 1) {
+            continue;
+        }
+        if (bank->camera != NULL && GScameraIsValid((GScamera*)bank->camera) == 0) {
+            _bankApplyCamera(bank, NULL);
+        }
+        gen = bank->gens;
+        for (slot = 0; slot < bank->genCount; slot++, gen++) {
+            if (gen->data == NULL) {
+                continue;
             }
-            _GSparticleGen* gen = bank->gens;
-            for (u32 j = 0; j < bank->genCount; j++, gen++) {
-                if (gen->data == NULL) {
-                    continue;
-                }
-                _particleUpdateAttachment(gen);
-                GScamera* cam;
-                _GSparticleGenData* data = gen->data;
-                if (data == NULL) {
-                    cam = NULL;
-                } else if (gen->native) {
-                    if (data != NULL) {
-                        cam = (GScamera*)(*(HSD_CObj**)PEBANK_ENGINE_PTR(data));
-                    } else {
-                        cam = NULL;
-                    }
-                } else {
-                    cam = (GScamera*)psGeneratorGetCamera(data->generator);
-                }
-                if (GScameraIsValid(cam) != 0) {
-                    GScamera** p = g_particle_cameras;
-                    u8 found = 0;
-                    for (u32 k = 0; k < g_particle_cameras_count; k++, p++) {
-                        if (*p == cam) {
-                            found = 1;
-                            break;
-                        }
-                    }
-                    if (found == 0) {
-                        g_particle_cameras[g_particle_cameras_count] = cam;
-                        g_particle_cameras_count++;
-                    }
-                } else {
-                    data = gen->data;
-                    if (data != NULL) {
-                        if (gen->native) {
-                            if (data != NULL) {
-                                (*(HSD_CObj**)PEBANK_ENGINE_PTR(data)) = NULL;
-                            }
-                        } else {
-                            psGeneratorSetCamera(data->generator, NULL);
-                        }
+            _particleUpdateAttachment(gen);
+            cam = _genGetCamera(gen);
+            if (GScameraIsValid(cam) != 0) {
+                bool found = false;
+                cameraCount = g_particle_cameras_count;
+                for (i = 0; i < cameraCount; i++) {
+                    if (g_particle_cameras[i] == cam) {
+                        found = true;
+                        break;
                     }
                 }
+                if (!found) {
+                    g_particle_cameras[cameraCount] = cam;
+                    g_particle_cameras_count++;
+                }
+            } else {
+                _genApplyCamera(gen, NULL);
             }
         }
     }
@@ -2160,18 +2174,18 @@ static void _particlePreUpdate(float frames) {
     sysdolRemain += frames - (f32)steps;
     if (sysdolRemain >= 1.0f) {
         u32 extra = GC_F2U32(sysdolRemain);
-        steps += extra;
         sysdolRemain -= (f32)extra;
+        steps += extra;
     }
     if (GSgfxVideoGetVsyncRate() == 50) {
         if (++_particlePALFrameCount >= 5) {
-            steps++;
             _particlePALFrameCount = 0;
+            steps++;
         }
     }
-    GScamera* active = GScameraGetActiveCamera();
-    if (active != NULL && GScameraIsValid(active) != 0) {
-        psSetBillboardCamera((*(HSD_CObj **)&((GSparticleCameraView*)(active))->cobj));
+    cam = GScameraGetActiveCamera();
+    if (cam != NULL && GScameraIsValid(cam) != 0) {
+        psSetBillboardCamera((*(HSD_CObj **)&((GSparticleCameraView*)(cam))->cobj));
         for (i = 0; i < steps; i++) {
             psInterpretParticles(0);
             psExecGenerator(0);
@@ -2182,6 +2196,7 @@ static void _particlePreUpdate(float frames) {
     psDispBeginFrame();
     GSgfxPerfbarCPUEntry(perf);
 }
+
 #pragma optimize_for_size reset
 }
 

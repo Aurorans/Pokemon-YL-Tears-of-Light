@@ -660,13 +660,15 @@ static void lightEditorSaveUnused(s32 layer, s32 y, s32 color) {
 }
 
 void LightEditor::editCommand() {
-    GXColor color;
-    GSlight* light;
+    GSstreamFileOutput out;
     GSvec pos;
+    GSvec target;
+    GXColor color;
+    bool shadow;
     const char* name;
     bool hasPos;
-    GSvec target;
-    GSstreamFileOutput out;
+    s32 i;
+    GSlight* light;
 
     if (!(GSinputButtonsPressed(1) & GSinputButtonsChanged(1) & 0x100)) {
         return;
@@ -675,8 +677,7 @@ void LightEditor::editCommand() {
         return;
     }
     out.writePrintf("//type, color, pos/dir\n");
-    for (s32 i = 0; i < lightGetLightSize(); i++) {
-        bool shadow;
+    for (i = 0; i < lightGetLightSize(); i++) {
         light = (GSlight*)lightGetLight(i);
         shadow = GSresGetResourceAllGroup(floorDataBiosGetShadowLightID((FloorData*)floorDataBiosGetCurrentPtr())) == light;
         hasPos = false;

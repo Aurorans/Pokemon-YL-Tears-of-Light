@@ -153,7 +153,7 @@ MenuSubCursorAnimeWork _cursorAnimeWork;
 
 }
 
-static s32 _animAlpha(void);
+static u8 _animAlpha(void);
 static void _menuSubDrawCursorBackSub(GSgfxLayerID, s32, s32, s32, s32, u32, u8, u8, menuSubCursorBackColor, bool);
 static void menuSubCheckSelectSub(tagWINDOW_WORK*, tagSPRITE_WORK*, s32);
 static u8 menuSubOpenNumberInputSub(u32, u32*, u8, s16, s16, bool, u16* (*)(u32));
@@ -208,41 +208,38 @@ void menuSubDrawMsgWindow2(s32 layer, s32 x, s32 y, s32 w, s32 h, u8 alpha) {
 }
 
 void menuSubDrawNormalWindow2(s32 layer, s32 x, s32 y, s32 w, s32 h, u8 alpha) {
-    MenuSpriteVal* top;
-    MenuSpriteVal* bottom;
-    MenuSpriteVal* mid;
-    s16 x0;
-    s16 x1;
-    s16 y0;
-    u32 color;
-    s16 midW;
-    s16 midH;
-    s16 y1;
-
-    if (GSgfxLayerFindByID(layer) != 0) {
-        top = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x69));
-        x0 = x - top->w / 2 - 10;
-        x1 = x + w - top->w / 2 + 10;
-        bottom = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x67));
-        y0 = y - top->h / 2 - 10;
-        y1 = y + h - top->h / 2 + 10;
-        color = alpha | 0xFFFFFF00;
-        windowDrawSprite2(x0, y0, top->w, top->h, color, 0, 0x69, 0, layer);
-        windowDrawSprite2(x1, y0, top->w, top->h, color, 0, 0x69, 1, layer);
-        windowDrawSprite2(x0, y1, bottom->w, bottom->h, color, 0, 0x67, 0, layer);
-        windowDrawSprite2(x1, y1, bottom->w, bottom->h, color, 0, 0x67, 1, layer);
-        mid = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x66));
-        midW = x1 - x0 - top->w;
-        windowDrawSprite2(x0 + top->w, y0, midW, mid->h, color, 0, 0x66, 0, layer);
-        mid = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x65));
-        windowDrawSprite2(x0 + top->w, y1, midW, mid->h, color, 0, 0x65, 0, layer);
-        mid = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x68));
-        midH = y1 - y0 - top->h;
-        windowDrawSprite2(x0, y0 + top->h, mid->w, midH, color, 0, 0x68, 0, layer);
-        windowDrawSprite2(x1, y0 + top->h, mid->w, midH, color, 0, 0x68, 1, layer);
-        menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x64));
-        windowDrawSprite2(x0 + top->w, y0 + top->h, midW, midH, color, 0, 0x64, 0, layer);
+    if (GSgfxLayerFindByID(layer) == 0) {
+        return;
     }
+
+    const s32 margin = 10;
+    MenuSpriteVal* topCorner = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x69));
+    s16 left = x - topCorner->w / 2 - margin;
+    s16 right = x + w - topCorner->w / 2 + margin;
+    MenuSpriteVal* bottomCorner = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x67));
+    s16 top = y - topCorner->h / 2 - margin;
+    s32 bottom = (s16)(y + h - topCorner->h / 2 + margin);
+    u32 color = alpha | 0xFFFFFF00;
+
+    windowDrawSprite2(left, top, topCorner->w, topCorner->h, color, 0, 0x69, 0, layer);
+    windowDrawSprite2(right, top, topCorner->w, topCorner->h, color, 0, 0x69, 1, layer);
+    windowDrawSprite2(left, bottom, bottomCorner->w, bottomCorner->h, color, 0, 0x67, 0, layer);
+    windowDrawSprite2(right, bottom, bottomCorner->w, bottomCorner->h, color, 0, 0x67, 1, layer);
+
+    MenuSpriteVal* topEdge = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x66));
+    s16 spanX = right - left - topCorner->w;
+    windowDrawSprite2(left + topCorner->w, top, spanX, topEdge->h, color, 0, 0x66, 0, layer);
+
+    MenuSpriteVal* bottomEdge = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x65));
+    windowDrawSprite2(left + topCorner->w, bottom, spanX, bottomEdge->h, color, 0, 0x65, 0, layer);
+
+    MenuSpriteVal* sideEdge = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x68));
+    s16 spanY = bottom - top - topCorner->h;
+    windowDrawSprite2(left, top + topCorner->h, sideEdge->w, spanY, color, 0, 0x68, 0, layer);
+    windowDrawSprite2(right, top + topCorner->h, sideEdge->w, spanY, color, 0, 0x68, 1, layer);
+
+    menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x64));
+    windowDrawSprite2(left + topCorner->w, top + topCorner->h, spanX, spanY, color, 0, 0x64, 0, layer);
 }
 
 void menuSubDrawCursorBack2(s32 layer, s32 x, s32 y, s32 w, s32 h, u8 alpha, u8 type, menuSubCursorBackColor colorKind) {
@@ -269,59 +266,55 @@ void menuSubDrawCursorBack(s32 layer, s32 x, s32 y, s32 w, s32 h, u8 alpha, u8 t
 
 static void _menuSubDrawCursorBackSub(GSgfxLayerID layer, s32 x, s32 y, s32 w, s32 h, u32 color, u8 alpha, u8 type,
                                       menuSubCursorBackColor colorKind, bool anim) {
-    u8 a;
-    u16 idA;
-    u16 idB;
-    s32 midW;
-    void* pb;
-    MenuSpriteVal* side;
-    MenuSpriteVal* mid;
-    u32 c;
-    s16 sy;
-    s16 sx;
-    void* pa;
-
     _animAlpha();
-    a = anim ? _animAlpha() : 0xFF;
-    a = (u16)(a * alpha) / 255;
+    u8 a;
+    if (anim) {
+        a = _animAlpha();
+    } else {
+        a = 0xFF;
+    }
+    u8 drawAlpha = (u16)(a * alpha) / 0xFF;
+    if (GSgfxLayerFindByID(layer) == 0) {
+        return;
+    }
 
-    if (GSgfxLayerFindByID(layer) != 0) {
-        if (type == 0) {
-            sx = x;
-            sy = y;
-            pa = menuSpriteBiosGetPtr(0xBB);
-            pb = menuSpriteBiosGetPtr(0xBC);
-            side = menuSpriteBiosGetValPtr(pa);
-            mid = menuSpriteBiosGetValPtr(pb);
-            midW = w - side->w - side->w;
-            c = color | a;
-            windowDrawSprite2(sx, sy, side->w, side->h, c, 0, 0xBB, 0, layer);
-            sx += side->w;
-            windowDrawSprite2(sx, sy, midW, mid->h, c, 0, 0xBC, 0, layer);
-            sx += midW;
-            windowDrawSprite2(sx, sy, side->w, side->h, c, 0, 0xBB, 1, layer);
-            return;
-        }
-        sx = x;
-        sy = y;
+    void* capData;
+    void* midData;
+    if (type == 0) {
+        struct CurPos { s16 sx; s16 sy; } cur;
+        cur.sx = x;
+        cur.sy = y;
+        capData = menuSpriteBiosGetPtr(0xBB);
+        midData = menuSpriteBiosGetPtr(0xBC);
+        MenuSpriteVal* cap = menuSpriteBiosGetValPtr(capData);
+        MenuSpriteVal* mid = menuSpriteBiosGetValPtr(midData);
+        s32 midW = w - cap->w - cap->w;
+        windowDrawSprite2(cur.sx, cur.sy, cap->w, cap->h, color | drawAlpha, 0, 0xBB, 0, layer);
+        cur.sx += cap->w;
+        windowDrawSprite2(cur.sx, cur.sy, midW, mid->h, color | drawAlpha, 0, 0xBC, 0, layer);
+        cur.sx += midW;
+        windowDrawSprite2(cur.sx, cur.sy, cap->w, cap->h, color | drawAlpha, 0, 0xBB, 1, layer);
+    } else {
+        s16 xpos = x;
+        s16 ypos = y;
+        u16 ids[2];
         if (colorKind == menuSubCursorBackColor0) {
-            idA = 0xBF;
-            idB = 0xC0;
+            ids[0] = 0xBF;
+            ids[1] = 0xC0;
         } else {
-            idA = 0x1F6;
-            idB = 0x1F7;
+            ids[0] = 0x1F6;
+            ids[1] = 0x1F7;
         }
-        pa = menuSpriteBiosGetPtr(idA);
-        pb = menuSpriteBiosGetPtr(idB);
-        side = menuSpriteBiosGetValPtr(pa);
-        mid = menuSpriteBiosGetValPtr(pb);
-        c = color | a;
-        midW = w - side->w - side->w;
-            windowDrawSprite2(sx, sy, side->w, side->h, c, 0, idA, 0, layer);
-            sx += side->w;
-            windowDrawSprite2(sx, sy, midW, mid->h, c, 0, idB, 0, layer);
-            sx += midW;
-            windowDrawSprite2(sx, sy, side->w, side->h, c, 0, idA, 1, layer);
+        capData = menuSpriteBiosGetPtr(ids[0]);
+        midData = menuSpriteBiosGetPtr(ids[1]);
+        MenuSpriteVal* cap = menuSpriteBiosGetValPtr(capData);
+        MenuSpriteVal* mid = menuSpriteBiosGetValPtr(midData);
+        s32 midW = w - cap->w - cap->w;
+        windowDrawSprite2(xpos, ypos, cap->w, cap->h, color | drawAlpha, 0, ids[0], 0, layer);
+        xpos += cap->w;
+        windowDrawSprite2(xpos, ypos, midW, mid->h, color | drawAlpha, 0, ids[1], 0, layer);
+        xpos += midW;
+        windowDrawSprite2(xpos, ypos, cap->w, cap->h, color | drawAlpha, 0, ids[0], 1, layer);
     }
 }
 
@@ -333,21 +326,19 @@ void menuSubAnimAlpha(void) {
 
 }
 
-static s32 _animAlpha(void) {
-    f32 rate = 6.2831855f / _cursorSec;
-    f32 time = menuGetTotalTime();
-    time *= rate;
+static u8 _animAlpha(void) {
+    f32 speed = 6.2831855f / _cursorSec;
+    f32 timer = menuGetTotalTime();
+    timer *= speed;
+    _cursorTimer = timer;
     f32 range = _max_alpha - _min_alpha;
-    f32 scaled;
-    f32 alpha;
-
-    _cursorTimer = time;
-    alpha = range * ((1.0f + (f32)cos(time)) / 2.0f);
+    f32 alpha = (1.0f + (f32)cos(_cursorTimer)) / 2.0f;
+    alpha = range * alpha;
     alpha += _min_alpha;
     if (alpha > 255.0f) {
         alpha = 255.0f;
     }
-    return (s32)alpha;
+    return alpha;
 }
 
 extern "C" {

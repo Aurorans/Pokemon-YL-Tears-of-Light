@@ -424,6 +424,9 @@ static inline void ruleNameFill(u16* src, _TOOL_SAVEDATA* save, int n) {
 }
 
 void menuCB_RULE_INIT(_TOOL_SAVEDATA* save) {
+    u32 i;
+    s32 j;
+    u16* str;
     if (save->rule[0].a50 == 0x9124 && save->rule[1].a50 == 0xA2D4 && save->rule[2].a50 == 0xB51C &&
         save->rule[3].a50 == 0x47FD && save->rule[4].a50 == 0x7422 && save->rule[5].a50 == 0x5633) {
         menuCBBios_RuleConstRuleSet();
@@ -442,7 +445,7 @@ void menuCB_RULE_INIT(_TOOL_SAVEDATA* save) {
     save->rule[3].a1A = 4;
     save->rule[4].a1A = 4;
     save->rule[5].a1A = 4;
-    for (u32 i = 0; i < itemtoolbattle_number; i++) {
+    for (i = 0; i < itemtoolbattle_number; i++) {
         if (menuCBRule_RegulationItemID(i) == 0xBF) {
             save->rule[1].f[i] = 1;
             save->rule[2].f[i] = 1;
@@ -451,9 +454,48 @@ void menuCB_RULE_INIT(_TOOL_SAVEDATA* save) {
             save->rule[5].f[i] = 1;
         }
     }
-    ruleNameFill(GSmsgGetGSchar(0x438A), save, 3);
-    ruleNameFill(GSmsgGetGSchar(0x438B), save, 4);
-    ruleNameFill(GSmsgGetGSchar(0x438C), save, 5);
+    str = GSmsgGetGSchar(0x438A);
+    for (j = 0; j < 21; j++) {
+        if (str != 0) {
+            if (*str == 0xFFFF) {
+                str += 2;
+            }
+            save->rule[3].name[j] = *str;
+            if (*str != 0) {
+                str++;
+            }
+        } else {
+            save->rule[3].name[j] = 0;
+        }
+    }
+    str = GSmsgGetGSchar(0x438B);
+    for (i = 0; i < 21; i++) {
+        if (str != 0) {
+            if (*str == 0xFFFF) {
+                str += 2;
+            }
+            save->rule[4].name[i] = *str;
+            if (*str != 0) {
+                str++;
+            }
+        } else {
+            save->rule[4].name[i] = 0;
+        }
+    }
+    str = GSmsgGetGSchar(0x438C);
+    for (i = 0; i < 21; i++) {
+        if (str != 0) {
+            if (*str == 0xFFFF) {
+                str += 2;
+            }
+            save->rule[5].name[i] = *str;
+            if (*str != 0) {
+                str++;
+            }
+        } else {
+            save->rule[5].name[i] = 0;
+        }
+    }
     menuCBBios_InitContextAtFirst(&_CB, save);
     save->working = 0;
 }

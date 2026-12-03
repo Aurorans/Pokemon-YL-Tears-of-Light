@@ -102,18 +102,18 @@ extern "C" {
 void flcalcConvFlashMatrix(void* dst, void* src) {
     FlMatrix* out = (FlMatrix*)dst;
     fl_s32* in = (fl_s32*)src;
-    f32 a = in[0] / 65536.0f;
-    f32 b = in[1] / 65536.0f;
-    f32 c = in[2] / 65536.0f;
-    f32 d = in[3] / 65536.0f;
-    f32 tx = in[4] / 20.0f;
-    f32 ty = in[5] / 20.0f;
-    out->a = a;
-    out->b = b;
-    out->c = c;
-    out->d = d;
-    out->tx = tx;
-    out->ty = ty;
+    f32 m00 = in[0];
+    f32 m01 = in[1];
+    f32 m10 = in[2];
+    f32 m11 = in[3];
+    f32 tx = in[4];
+    f32 ty = in[5];
+    out->a = m00 / 65536.0f;
+    out->b = m01 / 65536.0f;
+    out->c = m10 / 65536.0f;
+    out->d = m11 / 65536.0f;
+    out->tx = tx / 20.0f;
+    out->ty = ty / 20.0f;
 }
 }
 
@@ -286,10 +286,12 @@ extern "C" {
 void flcalcMatrix(void* p0, void* p1, void* p2) {
     FlPoint* out = (FlPoint*)p0;
     FlMatrix* m = (FlMatrix*)p1;
-    FlPoint p = *(FlPoint*)p2;
-    f32 x = m->a * p.x + m->c * p.y;
-    f32 y = m->b * p.x + m->d * p.y;
-    out->x = x + m->tx;
-    out->y = y + m->ty;
+    FlPoint source = *(FlPoint*)p2;
+    f32 m00 = m->a;
+    f32 m01 = m->b;
+    f32 m10 = m->c;
+    f32 m11 = m->d;
+    out->x = m->tx + (m00 * source.x + m10 * source.y);
+    out->y = m->ty + (m01 * source.x + m11 * source.y);
 }
 }

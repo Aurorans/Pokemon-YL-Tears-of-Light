@@ -577,76 +577,90 @@ static inline u8 peParticleBehind(peParticleNodeData* n, peParticleNodeData* p) 
     return pd > nd;
 }
 
-static inline s32 peParticlePrevActive(peParticleNodeData** list, s32 i) {
-    if (list == 0) {
+static inline s32 peParticlePrevActive(peParticleContainer* c, s32 i) {
+    if (c->sorted == 0) {
         return -1;
     }
     while (i > 0) {
-        if (peParticleActive(list[--i])) {
+        --i;
+        if (peParticleActive(((peParticleNodeData**)c->sorted)[i])) {
             return i;
         }
     }
     return -1;
 }
 
-static inline void peParticleRewriteDL(peParticleContainer* c) {
-    peParticleDLView* dl = (peParticleDLView*)c->dl[c->cur];
-    u32 wide = (((peParticleDef*)c->data)->flags >> 25) & 1;
-    u16 perQuad = 13 + (wide != 0);
-    for (s32 i = 0; i < c->maxCount; i++) {
-        peParticleNodeData* n = ((peParticleNodeData**)c->sorted)[i];
-        if (!peParticleActive(n) || n->sortIndex == (u16)i) {
-            continue;
-        }
-        n->sortIndex = i;
-        u16 base = n->index * perQuad;
-        u8* q = (dl->flags & 1) ? dl->data + ((i << 2) & 0xffff) * dl->stride + 3 : 0;
-        u16 v = 0;
-        if (wide) {
-            for (; v < 4; v++) {
-                PE_DL_W16(q, s16, 0, base + v * 3);
-                PE_DL_W16(q, u16, 1, base);
-                PE_DL_W16(q, u16, 2, base);
-                PE_DL_W16(q, s16, 3, (u16)(v * 2));
-                q += 8;
-            }
-        } else {
-            for (; v < 4; v++) {
-                PE_DL_W16(q, s16, 0, base + v * 3);
-                PE_DL_W16(q, u16, 1, base);
-                PE_DL_W16(q, s16, 2, (u16)(v * 2));
-                q += 6;
-            }
-        }
+static inline u8* peParticleVertexData(peParticleDLView* dl, u16 vertex) {
+    if (dl->flags & 1) {
+        return dl->data + vertex * dl->stride + 3;
     }
-    dl->flags |= 2;
-    c->dirty = 1;
+    return 0;
+}
+
+static inline void peParticleSetDisplayIndex(peParticleNodeData* n, peParticleDLView* dl, u16 i, u16 perQuad,
+                                             bool wide) {
+    n->sortIndex = i;
+    u16 corner;
+    u16 base = n->index * perQuad;
+    u8* q = peParticleVertexData(dl, i * 4);
+    corner = 0;
+    for (; corner < 4; ++corner) {
+        PE_DL_W16(q, s16, 0, base + corner * 3);
+        PE_DL_W16(q, u16, 1, base);
+        q += 4;
+        if (wide) {
+            PE_DL_W16(q, u16, 0, base);
+            q += 2;
+        }
+        PE_DL_W16(q, s16, 0, (u16)(corner * 2));
+        q += 2;
+    }
 }
 
 void peParticleContainer::DepthSort() {
     if (started && (((peParticleDef*)data)->flags & 0x80000) && count >= 2 && sorted != 0) {
-        u8 changed = 0;
         peParticleNodeData* n;
-        for (s32 i = 1; i < maxCount; i++) {
+        s32 i;
+        s32 slot;
+        bool changed;
+        peParticleNodeData* p;
+        s32 k;
+        changed = false;
+        for (i = 1; i < maxCount; i++) {
             n = ((peParticleNodeData**)sorted)[i];
             if (peParticleActive(n)) {
-                s32 slot = i;
-                s32 k;
-                while ((k = peParticlePrevActive((peParticleNodeData**)sorted, slot)) >= 0) {
-                    peParticleNodeData* p = ((peParticleNodeData**)sorted)[k];
+                slot = i;
+                while ((k = peParticlePrevActive(this, slot)) >= 0) {
+                    p = ((peParticleNodeData**)sorted)[k];
                     if (!peParticleBehind(n, p)) {
                         break;
                     }
                     ((peParticleNodeData**)sorted)[slot] = p;
                     slot = k;
-                    changed = 1;
+                    changed = true;
                 }
                 ((peParticleNodeData**)sorted)[slot] = n;
             }
         }
-        if (changed) {
-            peParticleRewriteDL(this);
+        if (!changed) {
+            return;
         }
+        u32 flags;
+        peParticleDLView* dl;
+        bool wide;
+        flags = ((peParticleDef*)data)->flags;
+        dl = (peParticleDLView*)this->dl[cur];
+        wide = (flags & 0x2000000) != 0;
+        u16 perQuad = 13 + (wide != 0);
+        for (i = 0; i < maxCount; i++) {
+            peParticleNodeData* m = ((peParticleNodeData**)sorted)[i];
+            if (!peParticleActive(m) || m->sortIndex == (u16)i) {
+                continue;
+            }
+            peParticleSetDisplayIndex(m, dl, i, perQuad, wide);
+        }
+        dl->flags |= 2;
+        dirty = 1;
     }
 }
 #pragma pop
@@ -1029,8 +1043,9 @@ void peParticleNode::Render(_peParticle* part, GSgfxDL* dl, char* colors) {
             f32 pos = fmod(t + peS16tof32(frame), count);
             frame = peF32tou16(pos) % (u16)PE_TEXW(tex, 0);
             if (blend) {
-                alpha = pos - peS16tof32(frame);
-                alpha *= 255.0f;
+                f32 frac = pos;
+                frac -= peS16tof32(frame);
+                alpha = 255.0f * frac;
                 u8 a = peF32tou8(alpha);
                 peColor kc;
                 kc.r = kc.g = kc.b = kc.a = a;
@@ -1060,21 +1075,16 @@ void peParticleNode::Render(_peParticle* part, GSgfxDL* dl, char* colors) {
             src = NULL;
         }
         u16 n = 4;
-        if (dual) {
-            while (n--) {
+        while (n--) {
+            GX_WRITE_U16(PE_DL_R16(src, 0));
+            GX_WRITE_U16(PE_DL_R16(src, 1));
+            src += 2;
+            if (dual) {
                 GX_WRITE_U16(PE_DL_R16(src, 0));
-                GX_WRITE_U16(PE_DL_R16(src, 1));
-                GX_WRITE_U16(PE_DL_R16(src, 2));
-                GX_WRITE_U16(PE_DL_R16(src, 3));
-                src += 4;
+                src += 1;
             }
-        } else {
-            while (n--) {
-                GX_WRITE_U16(PE_DL_R16(src, 0));
-                GX_WRITE_U16(PE_DL_R16(src, 1));
-                GX_WRITE_U16(PE_DL_R16(src, 2));
-                src += 3;
-            }
+            GX_WRITE_U16(PE_DL_R16(src, 0));
+            src += 1;
         }
         g_current_layer->endSurface();
     }
@@ -1121,27 +1131,18 @@ void peParticleNode::Start(peEmitterNode* emitter, _peParticle* particle, GSgfxD
         offset = PE_NODE_F(this, u16, 0x32) * 4;
         base = (u8)((quad != 0) + 13);
         base = base * (PE_NODE_F(this, u16, 0x30));
-        if (dl->flags & 1) {
-            idx = (u16*)(dl->data + offset * dl->stride + 3);
-        } else {
-            idx = NULL;
-        }
+        idx = (u16*)peParticleVertexData((peParticleDLView*)dl, offset);
         i = 0;
-        if (quad != 0) {
-            for (; i < 4; i++) {
-                PE_DL_W16(idx, u16, 0, base + i * 3);
-                PE_DL_W16(idx, u16, 1, base);
-                PE_DL_W16(idx, u16, 2, base);
-                PE_DL_W16(idx, u16, 3, i * 2);
-                idx = idx + 4;
+        for (; i < 4; ++i) {
+            PE_DL_W16(idx, u16, 0, base + i * 3);
+            PE_DL_W16(idx, u16, 1, base);
+            idx += 2;
+            if (quad != 0) {
+                PE_DL_W16(idx, u16, 0, base);
+                idx += 1;
             }
-        } else {
-            for (; i < 4; i++) {
-                PE_DL_W16(idx, u16, 0, base + i * 3);
-                PE_DL_W16(idx, u16, 1, base);
-                PE_DL_W16(idx, u16, 2, i * 2);
-                idx = idx + 3;
-            }
+            PE_DL_W16(idx, u16, 0, i * 2);
+            idx += 1;
         }
         dl->flags |= 2;
     }

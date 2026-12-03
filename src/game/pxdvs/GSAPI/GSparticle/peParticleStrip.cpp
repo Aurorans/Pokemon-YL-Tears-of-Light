@@ -299,88 +299,94 @@ struct peStripRNode {
 #pragma optimize_for_size on
 
 void peParticleStripContainer::RearrangeIndices() {
-    if (started) {
-        u32 flags = GC_AT(u32, data, 0);
-        u32 hasColor2 = (flags >> 18) & 1;
-        u16 vtx = 0;
-        u16 nodeIdx = 0;
-        f32* v;
-        if (count >= 2) {
-            f32 scale;
-            u8* fc = PE_EMITTER_DEF_M2C(emitter, u8 **);
-            if (flags & 0x10000) {
-                scale = 1.0f / peS16tof32(count - 1);
-            } else {
-                scale = GC_AT(f32, fc, 8);
-            }
-            u32 invert = (flags >> 15) & 1;
-            u32 reverse = (flags >> 17) & 1;
-            u8 idxMul;
-            u8 step;
-            u8 stride;
-            if (hasColor2) {
-                idxMul = 0xC;
-                step = 8;
-                stride = 0x30;
-            } else {
-                idxMul = 0xB;
-                step = 6;
-                stride = 0x2C;
-            }
-            peStripRNode* node;
-            u8* buf = (&bufA)[cur];
-            peDLView* d;
-            for (node = (peStripRNode*)activeList, d = (peDLView*)dl[cur]; node != NULL; node = node->next) {
-                v = (f32*)(buf + node->index * stride);
-                node->vtx = vtx;
-                u16 base = node->index * idxMul;
-                u16* idx;
-                if (d->flags & 1) {
-                    idx = (u16*)(d->buf + 3);
-                } else {
-                    idx = NULL;
-                }
-                idx += vtx;
-                u16 i = 0;
-                if (hasColor2) {
-                    for (; i < 2; i++) {
-                        PE_DL_W16(idx, u16, 0, base + i * 3);
-                        PE_DL_W16(idx, u16, 1, base);
-                        PE_DL_W16(idx, u16, 3, base + i * 2);
-                        PE_DL_W16(idx, u16, 2, base);
-                        idx += 4;
-                    }
-                } else {
-                    for (; i < 2; i++) {
-                        PE_DL_W16(idx, u16, 0, base + i * 3);
-                        PE_DL_W16(idx, u16, 2, base + i * 2);
-                        PE_DL_W16(idx, u16, 1, base);
-                        idx += 3;
-                    }
-                }
-                f32 t;
-                if (reverse) {
-                    t = peS16tof32(count - nodeIdx - 1);
-                } else {
-                    t = peS16tof32(nodeIdx);
-                }
-                if (invert) {
-                    f32 x = 1.0f - t * scale;
-                    v[9] = x;
-                    v[7] = x;
-                } else {
-                    f32 x = t * scale;
-                    v[9] = x;
-                    v[7] = x;
-                }
-                vtx += step;
-                nodeIdx++;
-                v[8] = GC_AT(f32, data, 0x14);
-                v[10] = GC_AT(f32, data, 0x18);
-            }
-            d->flags |= 2;
-        }
+    if (!started) {
+        return;
     }
+    u16* idx;
+    peStripRNode* node;
+    u16 renderIndex;
+    u16 displayIndex;
+    u16 corner;
+    u16 index;
+    f32* v;
+    bool flip;
+    u8 renderStride;
+    f32 step;
+    u32 flags;
+    bool reverse;
+    u8* fc;
+    u8 displayWords;
+    u8 renderWords;
+    bool extended;
+    u8* renderData;
+    peDLView* d;
+
+    displayIndex = 0;
+    index = 0;
+    flags = GC_AT(u32, data, 0);
+    extended = (flags & 0x40000) != 0;
+    if (count < 2) {
+        return;
+    }
+    fc = PE_EMITTER_DEF_M2C(emitter, u8 **);
+    if (flags & 0x10000) {
+        step = 1.0f / peS16tof32(count - 1);
+    } else {
+        step = GC_AT(f32, fc, 8);
+    }
+    flip = (flags & 0x8000) != 0;
+    reverse = (flags & 0x20000) != 0;
+    if (extended) {
+        renderWords = 0xC;
+        displayWords = 8;
+        renderStride = 0x30;
+    } else {
+        renderWords = 0xB;
+        displayWords = 6;
+        renderStride = 0x2C;
+    }
+    renderData = (&bufA)[cur];
+    d = (peDLView*)dl[cur];
+    node = (peStripRNode*)activeList;
+
+    for (; node; node = node->next) {
+        v = (f32*)(renderData + node->index * renderStride);
+        node->vtx = displayIndex;
+        renderIndex = node->index * renderWords;
+        if (d->flags & 1) {
+            idx = (u16*)(d->buf + 3);
+        } else {
+            idx = NULL;
+        }
+        idx += displayIndex;
+        for (corner = 0; corner < 2; ++corner) {
+            PE_DL_W16(idx, u16, 0, renderIndex + corner * 3);
+            PE_DL_W16(idx, u16, 1, renderIndex);
+            idx += 2;
+            if (extended) {
+                PE_DL_W16(idx, u16, 0, renderIndex);
+                idx += 1;
+            }
+            PE_DL_W16(idx, u16, 0, renderIndex + corner * 2);
+            idx += 1;
+        }
+        f32 t;
+        if (reverse) {
+            t = peS16tof32(count - index - 1);
+        } else {
+            t = peS16tof32(index);
+        }
+        if (flip) {
+            v[7] = v[9] = 1.0f - t * step;
+        } else {
+            v[7] = v[9] = t * step;
+        }
+        v[8] = GC_AT(f32, data, 0x14);
+        v[10] = GC_AT(f32, data, 0x18);
+        displayIndex += displayWords;
+        ++index;
+    }
+    d->flags |= 2;
 }
 
 #pragma optimize_for_size reset
@@ -685,8 +691,9 @@ void peParticleStripContainer::Render() {
                     f32 pos = fmod(t + peS16tof32(frame), count);
                     frame = peF32tou16(pos) % (u16)*texList;
                     if (blend) {
-                        alpha = pos - peS16tof32(frame);
-                        alpha *= 255.0f;
+                        f32 fr = pos;
+                        fr -= peS16tof32(frame);
+                        alpha = 255.0f * fr;
                         u8 a = peF32tou8(alpha);
                         peColor kc;
                         kc.r = kc.g = kc.b = kc.a = a;
@@ -875,6 +882,14 @@ peParticleStripContainer::peParticleStripContainer(peEmitterNode* p0, _peParticl
 }
 
 extern "C++" {
+static inline u8 FloatToUnsigned8(f32 v) {
+    return OSf32tou8(v);
+}
+
+static inline f32 Unsigned8ToFloat(u8 v) {
+    return OSu8tof32(v);
+}
+
 void peParticleStripNode::UpdateRenderData(peEmitterNode* emitter, _peParticleStrip* strip, char* out_in, float t) {
     char* out = out_in;
     Vec pos;
@@ -920,10 +935,10 @@ void peParticleStripNode::UpdateRenderData(peEmitterNode* emitter, _peParticleSt
     {
         GSColor c;
         peColorSplineGetValue((u8*)&c, p->color, t);
-        c.r = OSf32tou8(e->color[0] * OSu8tof32(c.r));
-        c.g = OSf32tou8(e->color[1] * OSu8tof32(c.g));
-        c.b = OSf32tou8(e->color[2] * OSu8tof32(c.b));
-        c.a = OSf32tou8(255.0f * e->color[3] * evalSpline(p->alpha, t));
+        c.r = FloatToUnsigned8(e->color[0] * Unsigned8ToFloat(c.r));
+        c.g = FloatToUnsigned8(e->color[1] * Unsigned8ToFloat(c.g));
+        c.b = FloatToUnsigned8(e->color[2] * Unsigned8ToFloat(c.b));
+        c.a = FloatToUnsigned8(255.0f * e->color[3] * evalSpline(p->alpha, t));
         *(u32*)(out + 0x18) = *(u32*)&c;
         if (hasColor2) {
             peColorSplineGetValue((u8*)&c, p->color2, t);

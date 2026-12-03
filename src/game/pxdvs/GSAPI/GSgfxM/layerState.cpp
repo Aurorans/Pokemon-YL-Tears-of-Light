@@ -1599,22 +1599,21 @@ inline void GSgfx_GCSetTevColorIn(s32 stage, s32 a, s32 b, s32 c, s32 d) {
 
 inline void GSgfx_GCWriteTevOrder(s32 stage, s32 coord, s32 map, s32 color) {
     static u8 c2r[16] = {0, 1, 0, 1, 0, 1, 7, 5, 6, 0, 0, 0, 0, 0, 0, 7};
-    int pair = stage >> 1;
+    const int pair = (int)stage >> 1;
     if (stage & 1) {
-        gsgfxState->tref[pair].m1 = map;
+        gsgfxState->tref[pair].m1 = map & ~0x100;
         gsgfxState->tref[pair].c1 = coord;
-        gsgfxState->tref[pair].en1 = (map != 0xff) && !(map & 0x100);
+        gsgfxState->tref[pair].en1 = (u8)(map != 0xff && !(map & 0x100));
         gsgfxState->tref[pair].col1 = c2r[color & 0xf];
     } else {
-        gsgfxState->tref[pair].m0 = map;
+        gsgfxState->tref[pair].m0 = map & ~0x100;
         gsgfxState->tref[pair].c0 = coord;
-        gsgfxState->tref[pair].en0 = (map != 0xff) && !(map & 0x100);
+        gsgfxState->tref[pair].en0 = map != 0xff && !(map & 0x100);
         gsgfxState->tref[pair].col0 = c2r[color & 0xf];
     }
-    gsgfxState->dTref |= 1 << pair;
-    if (coord != 0xff) {
-        gsgfxState->d0c |= 1 << coord;
-    }
+    gsgfxState->dTref |= 1UL << pair;
+    if (coord != 0xff)
+        gsgfxState->d0c |= 1UL << coord;
 }
 
 inline void GSgfx_GCSetTevOrder(s32 stage, s32 coord, s32 map, s32 color) {
@@ -1636,21 +1635,29 @@ inline void GSWriteXfColorC(u32 reg, GSColor c) {
 }
 
 inline void GSgfx_GCSetMatColor(s32 ch, GSColor c) {
-    int idx = (ch - 4) * 5;
-    if (*(u32*)((u8*)gsgfxState + idx + 0x4c3) != RAW(c) || *((u8*)gsgfxState + idx + 0x4c2) == 1) {
-        GSWriteXfColorC(0x100c + (ch & 1), c);
-        *(u32*)((u8*)gsgfxState + idx + 0x4c3) = RAW(c);
-        *((u8*)gsgfxState + idx + 0x4c2) = 0;
+    const int i = ch - 4;
+    u8* state = (u8*)gsgfxState;
+    if (*(u32*)(state + i * 5 + 0x4c3) == RAW(c) && *(state + i * 5 + 0x4c2) != 1) {
+        return;
     }
+    const GSColor components = c;
+    const u16 reg = 0x100c + (ch & 1);
+    GSWriteXfColorC(reg, components);
+    *(u32*)(state + i * 5 + 0x4c3) = RAW(components);
+    *((u8*)gsgfxState + i * 5 + 0x4c2) = 0;
 }
 
 inline void GSgfx_GCSetAmbColor(s32 ch, GSColor c) {
-    int idx = (ch - 4) * 5;
-    if (*(u32*)((u8*)gsgfxState + idx + 0x4b9) != RAW(c) || *((u8*)gsgfxState + idx + 0x4b8) == 1) {
-        GSWriteXfColorC(0x100a + (ch & 1), c);
-        *(u32*)((u8*)gsgfxState + idx + 0x4b9) = RAW(c);
-        *((u8*)gsgfxState + idx + 0x4b8) = 0;
+    const int i = ch - 4;
+    u8* state = (u8*)gsgfxState;
+    if (*(u32*)(state + i * 5 + 0x4b9) == RAW(c) && *(state + i * 5 + 0x4b8) != 1) {
+        return;
     }
+    const GSColor components = c;
+    const u16 reg = 0x100a + (ch & 1);
+    GSWriteXfColorC(reg, components);
+    *(u32*)(state + i * 5 + 0x4b9) = RAW(components);
+    *((u8*)gsgfxState + i * 5 + 0x4b8) = 0;
 }
 
 static inline void _GCWriteChanCtrl(s32 chan, u8 enable, s32 amb, s32 mat, s32 lights, s32 diff, s32 attn, ChanCache* c) {
@@ -1661,7 +1668,8 @@ static inline void _GCWriteChanCtrl(s32 chan, u8 enable, s32 amb, s32 mat, s32 l
     GX_WGPIPE.u8 = 0x10;
     GX_WGPIPE.u16 = 0;
     GX_WGPIPE.u16 = 0x100E + (chan & 3);
-    GX_WGPIPE.u32 = ((lights << 7) & 0x7800) | (((attn != 0) << 10) | (((attn != 2) << 9) | ((amb << 6) | ((lights & 0xF) << 2 | (mat | (enable << 1))) | (d << 7))));
+    GX_WGPIPE.u32 = (u32)mat | ((u32)enable << 1) | ((lights & 0x0F) << 2) | ((u32)amb << 6) | ((u32)d * 128) |
+                    ((u32)(attn != 2) << 9) | ((u32)(attn != 0) << 10) | ((lights & 0xF0) << 7);
     c[chan].a = enable;
     gsgfxState->chan[chan].w[0] = amb;
     gsgfxState->chan[chan].w[1] = mat;
@@ -1680,59 +1688,60 @@ inline void GSgfx_GCSetChanCtrl(s32 chan, u8 enable, s32 amb, s32 mat, s32 light
 }
 
 inline void GSgfx_GCSetScissor(u16 x, u16 y, u16 w, u16 h, s32 xo, s32 yo) {
-    if (gsgfxState->scis[0] != x || gsgfxState->scis[1] != y || gsgfxState->scis[2] != w || gsgfxState->scis[3] != h ||
-        gsgfxState->scisOff[0] != xo || gsgfxState->scisOff[1] != yo) {
-        s32 ew = w - 1;
-        s32 eh = h - 1;
-        gsgfxState->scis0.x = x + (xo + 0x156);
-        gsgfxState->scis0.y = y + (yo + 0x156);
-        gsgfxState->scis1.x = gsgfxState->scis0.x + ew;
-        gsgfxState->scis1.y = gsgfxState->scis0.y + eh;
-        gsgfxState->dirty |= 0x4000;
-        gsgfxState->scis[0] = x;
-        gsgfxState->scis[1] = y;
-        gsgfxState->scis[2] = w;
-        gsgfxState->scis[3] = h;
-        gsgfxState->scisOff[0] = xo;
-        gsgfxState->scisOff[1] = yo;
-    }
+    if (gsgfxState->scis[0] == x && gsgfxState->scis[1] == y && gsgfxState->scis[2] == w && gsgfxState->scis[3] == h &&
+        gsgfxState->scisOff[0] == xo && gsgfxState->scisOff[1] == yo)
+        return;
+    gsgfxState->scis0.x = x + xo + 0x156;
+    gsgfxState->scis0.y = y + yo + 0x156;
+    gsgfxState->scis1.x = gsgfxState->scis0.x + w - 1;
+    gsgfxState->scis1.y = gsgfxState->scis0.y + h - 1;
+    gsgfxState->dirty |= 0x4000;
+    gsgfxState->scis[0] = x;
+    gsgfxState->scis[1] = y;
+    gsgfxState->scis[2] = w;
+    gsgfxState->scis[3] = h;
+    gsgfxState->scisOff[0] = xo;
+    gsgfxState->scisOff[1] = yo;
 }
 
 inline void GSgfx_GCSetProjection(s32 type, u32* p) {
+    const u32* oldWords = gsgfxState->projCache;
+    const u32* newWords = p;
     u8 diff;
     if (gsgfxState->c41c != type) {
         diff = 1;
     } else {
         diff = 0;
-        u32* c = gsgfxState->projCache;
-        for (int i = 0; i < 6; i++) {
-            if (c[i] != p[i]) {
+        for (int i = 0; i < 6; i++, oldWords++, newWords++) {
+            if (*oldWords != *newWords) {
                 diff = 1;
                 break;
             }
         }
     }
-    if (diff == 1) {
-        f32* f = (f32*)p;
-        GX_WGPIPE.u8 = 0x10;
-        GX_WGPIPE.u16 = 6;
-        GX_WGPIPE.u16 = 0x1020;
-        GX_WGPIPE.f32 = f[0];
-        GX_WGPIPE.f32 = f[1];
-        GX_WGPIPE.f32 = f[2];
-        GX_WGPIPE.f32 = f[3];
-        GX_WGPIPE.f32 = f[4];
-        GX_WGPIPE.f32 = f[5];
-        GX_WGPIPE.u32 = type;
-        gsgfxState->c41c = type;
-        u32* d = gsgfxState->projCache;
-        d[0] = p[0];
-        d[1] = p[1];
-        d[2] = p[2];
-        d[3] = p[3];
-        d[4] = p[4];
-        d[5] = p[5];
+    if (diff != 1) {
+        return;
     }
+    f32* f = (f32*)p;
+    GX_WGPIPE.u8 = 0x10;
+    GX_WGPIPE.u16 = 6;
+    GX_WGPIPE.u16 = 0x1020;
+    GX_WGPIPE.f32 = f[0];
+    GX_WGPIPE.f32 = f[1];
+    GX_WGPIPE.f32 = f[2];
+    GX_WGPIPE.f32 = f[3];
+    GX_WGPIPE.f32 = f[4];
+    GX_WGPIPE.f32 = f[5];
+    GX_WGPIPE.u32 = type;
+    gsgfxState->c41c = type;
+    u32* d = gsgfxState->projCache;
+    const u32* src = p;
+    d[0] = src[0];
+    d[1] = src[1];
+    d[2] = src[2];
+    d[3] = src[3];
+    d[4] = src[4];
+    d[5] = src[5];
 }
 extern "C++" {
 

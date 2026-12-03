@@ -43,12 +43,18 @@ enum {
 };
 
 static inline s32 _GSgfxProject(const Vec* in, Vec* out) {
+    f32 z, y, x;
+    x = g_projInvCameraMatrix[0][2];
+    y = g_projInvCameraMatrix[1][2];
+    z = g_projInvCameraMatrix[2][2];
     Vec camDir;
+    VEC_SET(&camDir, x, y, z);
+    x = g_projInvCameraMatrix[0][3];
+    y = g_projInvCameraMatrix[1][3];
+    z = g_projInvCameraMatrix[2][3];
     Vec rel;
+    VEC_SET(&rel, x, y, z);
     f32 depth;
-
-    VEC_SET(&camDir, g_projInvCameraMatrix[0][2], g_projInvCameraMatrix[1][2], g_projInvCameraMatrix[2][2]);
-    VEC_SET(&rel, g_projInvCameraMatrix[0][3], g_projInvCameraMatrix[1][3], g_projInvCameraMatrix[2][3]);
     PSVECSubtract(in, &rel, &rel);
     depth = PSVECDotProduct(&camDir, &rel);
     if (depth <= -g_projProjectMatrix[2][3] && depth >= g_projProjectMatrix[2][3]) {
@@ -97,39 +103,20 @@ s32 GSgfxProjectFastList(const Vec* points, Vec* screen, u32 count) {
     if (g_projCameraMatrix == NULL || g_projProjectMatrix == NULL) {
         result = PROJECT_FAILED;
     } else {
-    visible = count;
-    result = PROJECT_OK;
-    for (i = 0; i < count; i++, in++, out++) {
-        s32 ret;
-        Vec rel;
-        Vec camDir;
-        f32 depth;
-
-        VecSet(&camDir, g_projInvCameraMatrix[0][2], g_projInvCameraMatrix[1][2], g_projInvCameraMatrix[2][2]);
-        VecSet(&rel, g_projInvCameraMatrix[0][3], g_projInvCameraMatrix[1][3], g_projInvCameraMatrix[2][3]);
-        PSVECSubtract(in, &rel, &rel);
-        depth = PSVECDotProduct(&camDir, &rel);
-        if (depth <= -g_projProjectMatrix[2][3] && depth >= g_projProjectMatrix[2][3]) {
-            ret = PROJECT_CLIPPED;
-        } else {
-            GXProject(in->x, in->y, in->z, g_projCameraMatrix, g_projProjectParams, g_projViewPort, &out->x,
-                      &out->y, &out->z);
-            if (depth > 0.0f) {
-                out->x = -out->x;
-                out->y = -out->y;
-                out->z = -1.0f;
+        result = PROJECT_OK;
+        visible = count;
+        for (i = 0; i < count; i++, in++, out++) {
+            if (_GSgfxProject(in, out) == PROJECT_CLIPPED) {
+                result = PROJECT_PARTIAL;
+                visible--;
+                out->z = 1.0f;
+                out->y = 1.0f;
+                out->x = 1.0f;
             }
-            ret = PROJECT_OK;
         }
-        if (ret == PROJECT_CLIPPED) {
-            result = PROJECT_PARTIAL;
-            visible--;
-            out->x = out->y = out->z = 1.0f;
+        if (visible == 0) {
+            result = PROJECT_CLIPPED;
         }
-    }
-    if (visible == 0) {
-        result = PROJECT_CLIPPED;
-    }
     }
     return result;
 }

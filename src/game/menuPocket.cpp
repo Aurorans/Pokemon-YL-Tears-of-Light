@@ -2226,30 +2226,32 @@ int _makeActMenu(SActionMenuItem* out, int mode, int tab, int pos)
     } else {
         battleUse = 0;
     }
-    const SActionMenuItem* src;
+    int curMode = Data.mode;
     const TabEntry* t = &TabTbl[Data.tab];
-    if (Data.mode == 1 || Data.mode == 6) {
+    const SActionMenuItem* src;
+    if (curMode == 1 || curMode == 6) {
         src = t->battle;
-    } else if (Data.mode == 0) {
+    } else if (curMode == 0) {
         src = t->field;
     }
-    int n = 0;
-    while (src[n].func != 0) {
-        n++;
+    int num = 0;
+    while (src[num].func != 0) {
+        num++;
     }
-    int i;
-    SActionMenuItem* dst = out;
+    num++;
     int count = 0;
-    const SActionMenuItem* cur = src;
-    for (i = 0; i < n + 1; i++, cur++) {
-        if ((!(cur->flags & 1) || battleUse) && (!itemDataBiosGetImportant(itemData) || !(cur->flags & 2))) {
-            count++;
-            dst->msg = cur->msg;
-            dst->func = cur->func;
-            dst->flags = cur->flags;
-            dst->flags = 0;
-            dst++;
+    for (int i = 0; i < num; i++) {
+        if ((src[i].flags & 1) && !battleUse) {
+            continue;
         }
+        if (itemDataBiosGetImportant(itemData) != 0 && (src[i].flags & 2)) {
+            continue;
+        }
+        out[count].msg = src[i].msg;
+        out[count].func = src[i].func;
+        out[count].flags = src[i].flags;
+        out[count].flags = 0;
+        count++;
     }
     return count;
 }

@@ -166,104 +166,101 @@ void menuPanelInputNumberCtrl(tagWINDOW_WORK* w) {
 }
 
 s32 menuPanelDrawSelect2(tagWINDOW_WORK* w) {
-    u32* items;
-    int maxCount;
-    u32* p;
-    s32 i;
-    s32 vis;
-    s32 width;
-    s32 maxH;
-    s32 maxW;
-    CURSOR cur = *(CURSOR*)&w->top;
-    s32 h;
+    u32* messages;
+    s32 visibleCount;
     s32 count;
-    s32 off;
-    s32 total;
-    u8 type;
+    s32 displayMaximum;
+    s32 rowHeight;
+    s32 height;
+    s32 maxRowHeight;
+    s32 width;
+    s32 y;
+    s32 i;
+    CURSOR cur = *(CURSOR*)&w->top;
+    u8 style;
+    s32 spacing;
     SpriteVal* sv;
-    int top;
     f32 pos[2];
     s32 color;
-    s32 y;
-    total = 0;
-    maxH = 0;
-    off = _DrawSelectOffset;
-    maxW = 0;
-    type = windowGetParam(w, 0);
-    items = windowGetAllocPtr(w);
-    count = (s8)windowGetParam(w, 2);
-    vis = count;
-    maxCount = (windowGetParam(w, 3));
-    if (vis > maxCount) {
-        vis = maxCount;
+    spacing = _DrawSelectOffset;
+    height = 0;
+    width = 0;
+    maxRowHeight = 0;
+    style = windowGetParam(w, 0);
+    messages = windowGetAllocPtr(w);
+    visibleCount = (s8)windowGetParam(w, 2);
+    count = visibleCount;
+    displayMaximum = windowGetParam(w, 3);
+    if (visibleCount > displayMaximum) {
+        visibleCount = displayMaximum;
     }
-    for (i = 0, p = items; i < count; p++, i++) {
-        u32 rect = GSmsgGetRect(*p);
-        if (maxH < (s32)(rect >> 16)) {
-            maxH = rect >> 16;
+    for (i = 0; i < count; ++i) {
+        u32 size = GSmsgGetRect(messages[i]);
+        if (width < (s32)(size >> 16)) {
+            width = size >> 16;
         }
-        if (maxW < (s32)(rect & 0xFFFF)) {
-            maxW = rect & 0xFFFF;
+        if (maxRowHeight < (s32)(size & 0xFFFF)) {
+            maxRowHeight = size & 0xFFFF;
         }
-        if (i < vis) {
-            total += (rect & 0xFFFF) + off;
+        if (i < visibleCount) {
+            height += (size & 0xFFFF) + spacing;
         }
     }
-    total -= off;
-    width = maxH + 0x1A;
+    width += 0x1A;
     width += _addwidth;
-    switch (type) {
+    height -= spacing;
+    switch (style) {
     case 0:
-        menuSubDrawNormalWindow2(w->layer, 0, 0, width + 2, total, w->alpha);
+        menuSubDrawNormalWindow2(w->layer, 0, 0, width + 2, height, w->alpha);
         break;
     case 1:
-        menuSubDrawMsgWindow2(w->layer, 0, 0, width + 2, total, w->alpha, 1);
+        menuSubDrawMsgWindow2(w->layer, 0, 0, width + 2, height, w->alpha, 1);
         break;
     case 0x7F:
-        menuSubDrawSimpleWindow(w->layer, 0, 0, width + 2, total - 2);
+        menuSubDrawSimpleWindow(w->layer, 0, 0, width + 2, height - 2);
         break;
     }
     sv = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x237));
-    if (count > maxCount && cur.top != 0) {
+    if (count > displayMaximum && cur.top != 0) {
         windowDrawSprite(width / 2 - sv->w / 2, -0x12, w, 0x237, 2, w->layer);
     }
-    if (count > maxCount && maxCount != count - cur.top) {
-        windowDrawSprite(width / 2 - sv->w / 2, total + 10, w, 0x237, 0, w->layer);
+    if (count > displayMaximum && count - cur.top != displayMaximum) {
+        windowDrawSprite(width / 2 - sv->w / 2, height + 10, w, 0x237, 0, w->layer);
     }
-    top = cur.top;
-    p = items;
-    for (y = 1, i = 0; i < vis; p++, i++) {
-        if (*p != 0) {
-            h = off + (GSmsgGetRect(items[top + i]) & 0xFFFF);
+    y = 1;
+    for (i = 0; i < visibleCount; ++i) {
+        if (messages[i] != 0) {
+            rowHeight = spacing + (GSmsgGetRect(messages[i + cur.top]) & 0xFFFF);
         } else {
-            h = 0x14;
+            rowHeight = 0x14;
         }
         if (w->cursor == i) {
-            if (maxW >= 0x14) {
-                menuSubDrawCursorBack(w->layer, _cursorOffset - 5, y - 7 + _lsizecursorYoffset, width + _backWidth, h, w->alpha, 0);
+            if (maxRowHeight >= 0x14) {
+                menuSubDrawCursorBack(w->layer, _cursorOffset - 5, y - 7 + _lsizecursorYoffset, width + _backWidth, rowHeight, w->alpha, 0);
             } else {
-                menuSubDrawCursorBack(w->layer, _cursorOffset - 6, y - 6, width + _backWidth, h, w->alpha, 1);
+                menuSubDrawCursorBack(w->layer, _cursorOffset - 6, y - 6, width + _backWidth, rowHeight, w->alpha, 1);
             }
         }
-        y += h;
+        y += rowHeight;
     }
-    p = items;
-    for (y = 1, i = 0; i < vis; p++, i++) {
-        if (*p != 0) {
-            h = off + (GSmsgGetRect(items[top + i]) & 0xFFFF);
-            GSmsgPrint2(w->layer, 0x1A, y, w->alpha | ~0xFF, items[top + i]);
+    y = 1;
+    for (i = 0; i < visibleCount; ++i) {
+        s32 messageIndex = i + cur.top;
+        if (messages[i] != 0) {
+            rowHeight = spacing + (GSmsgGetRect(messages[messageIndex]) & 0xFFFF);
+            GSmsgPrint2(w->layer, 0x1A, y, w->alpha | ~0xFF, messages[messageIndex]);
         } else {
-            h = 0x14;
+            rowHeight = 0x14;
         }
         menuSubCursorAnimeValGet(pos, &color);
         if (w->cursor == i) {
-            if (maxW >= 0x14) {
+            if (maxRowHeight >= 0x14) {
                 windowDrawSpriteCursor(_cursorOffset, y + _lsizecursorYoffset, w->alpha | ~0xFF, w, 0x7D, 0, w->layer, pos, color);
             } else {
                 windowDrawSpriteCursor(_cursorOffset, y, w->alpha | ~0xFF, w, 0xC2, 0, w->layer, pos, color);
             }
         }
-        y += h;
+        y += rowHeight;
     }
     return 0;
 }
@@ -356,89 +353,87 @@ s32 menuPanelCursorSelect2(tagWINDOW_WORK* w) {
     return 0;
 }
 s32 menuPanelDrawSelect(tagWINDOW_WORK* w) {
-    u32* p;
+    s32 visibleCount;
+    u32* messages;
+    s32 layoutExtent;
+    s32 maxRowHeight;
     s32 i;
-    u8 type;
-    u32* items;
-    s32 count;
-    s32 maxW;
-    s32 maxH;
-    u8 disp;
-    s32 total;
     s32 y;
-    s32 h;
-    s32 width;
-    s32 off;
+    u8 style;
+    u8 displayMaximum;
+    s32 height;
+    s32 rowHeight;
+    s32 spacing;
     f32 pos[2];
     s32 color;
-    total = 0;
-    maxH = 0;
-    off = _DrawSelectOffset;
-    maxW = 0;
-    type = windowGetParam(w, 0);
-    items = windowGetAllocPtr(w);
-    count = (s8)windowGetParam(w, 2);
-    disp = menuDataBiosGetDispMax(w->menuID);
-    if (count > disp) {
-        count = disp;
+    spacing = _DrawSelectOffset;
+    height = 0;
+    layoutExtent = 0;
+    maxRowHeight = 0;
+    style = windowGetParam(w, 0);
+    messages = windowGetAllocPtr(w);
+    visibleCount = (s8)windowGetParam(w, 2);
+    displayMaximum = menuDataBiosGetDispMax(w->menuID);
+    if (visibleCount > displayMaximum) {
+        visibleCount = displayMaximum;
     }
-    for (p = items, i = 0; i < count; p++, i++) {
-        u32 rect = GSmsgGetRect(*p);
-        if (maxH < (s32)(rect >> 16)) {
-            maxH = rect >> 16;
+    for (i = 0; i < visibleCount; ++i) {
+        u32 size = GSmsgGetRect(messages[i]);
+        if (layoutExtent < (s32)(size >> 16)) {
+            layoutExtent = size >> 16;
         }
-        if (maxW < (s32)(rect & 0xFFFF)) {
-            maxW = rect & 0xFFFF;
+        if (maxRowHeight < (s32)(size & 0xFFFF)) {
+            maxRowHeight = size & 0xFFFF;
         }
-        total += (rect & 0xFFFF) + off;
+        height += (size & 0xFFFF) + spacing;
     }
-    total -= off;
-    width = maxH + 0x1A;
-    width += _addwidth;
-    switch (type) {
+    layoutExtent += 0x1A;
+    layoutExtent += _addwidth;
+    height -= spacing;
+    switch (style) {
     case 0:
-        menuSubDrawNormalWindow2(w->layer, 0, 0, width, total, w->alpha);
+        menuSubDrawNormalWindow2(w->layer, 0, 0, layoutExtent, height, w->alpha);
         break;
     case 1:
-        menuSubDrawMsgWindow2(w->layer, 0, 0, width, total, w->alpha, 1);
+        menuSubDrawMsgWindow2(w->layer, 0, 0, layoutExtent, height, w->alpha, 1);
         break;
     case 0x7F:
-        menuSubDrawSimpleWindow(w->layer, 0, 0, width, total - 2);
+        menuSubDrawSimpleWindow(w->layer, 0, 0, layoutExtent, height - 2);
         break;
     }
-    p = items;
-    for (i = 0, y = 1; i < count; p++, i++) {
-        if (*p != 0) {
-            h = off + (GSmsgGetRect(*p) & 0xFFFF);
+    y = 1;
+    for (i = 0; i < visibleCount; ++i) {
+        if (messages[i] != 0) {
+            rowHeight = spacing + (GSmsgGetRect(messages[i]) & 0xFFFF);
         } else {
-            h = 0x14;
+            rowHeight = 0x14;
         }
         if (w->cursor == i) {
-            if (maxW >= 0x14) {
-                menuSubDrawCursorBack(w->layer, _cursorOffset - 5, y - 7 + _lsizecursorYoffset, width + _backWidth, h, w->alpha, 0);
+            if (maxRowHeight >= 0x14) {
+                menuSubDrawCursorBack(w->layer, _cursorOffset - 5, y - 7 + _lsizecursorYoffset, layoutExtent + _backWidth, rowHeight, w->alpha, 0);
             } else {
-                menuSubDrawCursorBack(w->layer, _cursorOffset - 6, y - 6, width + _backWidth, h, w->alpha, 1);
+                menuSubDrawCursorBack(w->layer, _cursorOffset - 6, y - 6, layoutExtent + _backWidth, rowHeight, w->alpha, 1);
             }
         }
-        y += h;
+        y += rowHeight;
     }
-    p = items;
-    for (i = 0, y = 1; i < count; p++, i++) {
-        if (*p != 0) {
-            h = off + (GSmsgGetRect(*p) & 0xFFFF);
-            GSmsgPrint2(w->layer, 0x1A, y, w->alpha | ~0xFF, *p);
+    y = 1;
+    for (i = 0; i < visibleCount; ++i) {
+        if (messages[i] != 0) {
+            layoutExtent = spacing + (GSmsgGetRect(messages[i]) & 0xFFFF);
+            GSmsgPrint2(w->layer, 0x1A, y, w->alpha | ~0xFF, messages[i]);
         } else {
-            h = 0x14;
+            layoutExtent = 0x14;
         }
         menuSubCursorAnimeValGet(pos, &color);
         if (w->cursor == i) {
-            if (maxW >= 0x14) {
+            if (maxRowHeight >= 0x14) {
                 windowDrawSpriteCursor(_cursorOffset, y + _lsizecursorYoffset, w->alpha | ~0xFF, w, 0x7D, 0, w->layer, pos, color);
             } else {
                 windowDrawSpriteCursor(_cursorOffset, y, w->alpha | ~0xFF, w, 0xC2, 0, w->layer, pos, color);
             }
         }
-        y += h;
+        y += layoutExtent;
     }
     return 0;
 }
