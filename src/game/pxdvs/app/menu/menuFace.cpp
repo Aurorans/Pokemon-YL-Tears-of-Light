@@ -192,7 +192,7 @@ s32 menuFaceLoadFightPokemon(FightPokemon* fp, FaceFn fn, void* arg) {
     menuFaceLoadFromID(id, fn, arg);
     while (1) {
 #ifndef __MWERKS__
-        if (id == 0) {
+        if (id == 0 || menuFaceGetTexID(id) == 0) {
             break;
         }
 #endif

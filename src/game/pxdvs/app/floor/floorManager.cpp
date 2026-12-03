@@ -558,6 +558,15 @@ GSscript::Tiga* floorGetCurentScript() {
     return _floorManager->getCurrentScript();
 }
 
+#ifndef __MWERKS__
+GSscript::Tiga* floorGetCurentScriptIfReady() {
+    if (_floorManager == 0 || _floorManager->m_stacks == 0 || _floorManager->m_stacks->m_stacks == 0) {
+        return 0;
+    }
+    return floorGetCurentScript();
+}
+#endif
+
 extern "C" {
 
 bool floorIsFloorPushed(void) {

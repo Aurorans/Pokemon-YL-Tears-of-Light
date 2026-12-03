@@ -3730,3 +3730,77 @@ u16* GSmsgMakeGScharStr(u16* dst, s32 size, u32 key)
     return dst;
 }
 }
+
+#ifndef __MWERKS__
+static void msgDbgPut(char* out, u32 size, u32* pos, const char* s)
+{
+    while (*s != 0 && *pos + 1 < size) {
+        out[(*pos)++] = *s++;
+    }
+    out[*pos] = 0;
+}
+
+static void msgDbgNum(char* out, u32 size, u32* pos, u32 v, u32 base, u32 digits)
+{
+    char buf[12];
+    s32 n = 0;
+    do {
+        u32 d = v % base;
+        buf[n++] = (char)(d < 10 ? '0' + d : 'A' + d - 10);
+        v /= base;
+    } while ((v != 0 || (u32)n < digits) && n < 11);
+    while (n > 0 && *pos + 1 < size) {
+        out[(*pos)++] = buf[--n];
+    }
+    out[*pos] = 0;
+}
+
+extern "C" u32 GSmsgDebugState(char* out, u32 size)
+{
+    u32 pos = 0;
+    u32 active = 0;
+    u32 i;
+    if (out == 0 || size == 0) {
+        return 0;
+    }
+    out[0] = 0;
+    if (_pMw == 0 || _pMw->tasks == 0) {
+        msgDbgPut(out, size, &pos, "msg: not initialised");
+        return 0;
+    }
+    for (i = 0; i < _pMw->taskCount; i++) {
+        if (_pMw->tasks[i].active != 0) {
+            active++;
+        }
+    }
+    msgDbgPut(out, size, &pos, "msg ");
+    msgDbgNum(out, size, &pos, active, 10, 1);
+    msgDbgPut(out, size, &pos, "/");
+    msgDbgNum(out, size, &pos, _pMw->taskCount, 10, 1);
+    msgDbgPut(out, size, &pos, " open");
+    for (i = 0; i < _pMw->taskCount; i++) {
+        MSG_TASK_WORK* t = &_pMw->tasks[i];
+        if (t->active == 0) {
+            continue;
+        }
+        msgDbgPut(out, size, &pos, "; #");
+        msgDbgNum(out, size, &pos, i, 10, 1);
+        msgDbgPut(out, size, &pos, " key 0x");
+        msgDbgNum(out, size, &pos, t->key, 16, 4);
+        msgDbgPut(out, size, &pos, " state ");
+        msgDbgNum(out, size, &pos, t->active, 10, 1);
+        msgDbgPut(out, size, &pos, " layer ");
+        msgDbgNum(out, size, &pos, t->layer, 10, 1);
+        if (t->talking != 0) {
+            msgDbgPut(out, size, &pos, " talking");
+        }
+        if (t->csrA != 0) {
+            msgDbgPut(out, size, &pos, " A-wait");
+        }
+        if (t->csrB != 0) {
+            msgDbgPut(out, size, &pos, " end-mark");
+        }
+    }
+    return active;
+}
+#endif

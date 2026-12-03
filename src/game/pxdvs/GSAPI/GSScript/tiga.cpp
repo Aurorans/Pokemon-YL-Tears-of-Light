@@ -1752,3 +1752,80 @@ void Tiga::debugDump()
 
 Tiga* Tiga::m_cpCurrentObject;
 }
+
+#ifndef __MWERKS__
+GSscript::Tiga* floorGetCurentScriptIfReady();
+
+static void tigaDbgPut(char* out, u32 size, u32* pos, const char* s)
+{
+    while (s != 0 && *s != 0 && *pos + 1 < size) {
+        out[(*pos)++] = *s++;
+    }
+    out[*pos] = 0;
+}
+
+static void tigaDbgNum(char* out, u32 size, u32* pos, s32 v)
+{
+    char buf[12];
+    s32 n = 0;
+    u32 u = v < 0 ? (u32)-v : (u32)v;
+    do {
+        buf[n++] = (char)('0' + u % 10);
+        u /= 10;
+    } while (u != 0 && n < 11);
+    if (v < 0) {
+        tigaDbgPut(out, size, pos, "-");
+    }
+    while (n > 0 && *pos + 1 < size) {
+        out[(*pos)++] = buf[--n];
+    }
+    out[*pos] = 0;
+}
+
+extern "C" u32 tigaDebugState(char* out, u32 size)
+{
+    u32 pos = 0;
+    u32 running = 0;
+    s32 i;
+    GSscript::Tiga* tiga;
+    if (out == 0 || size == 0) {
+        return 0;
+    }
+    out[0] = 0;
+    tiga = floorGetCurentScriptIfReady();
+    if (tiga == 0) {
+        tigaDbgPut(out, size, &pos, "tiga: no floor script");
+        return 0;
+    }
+    tigaDbgPut(out, size, &pos, "tiga ");
+    tigaDbgNum(out, size, &pos, tiga->threadCount);
+    tigaDbgPut(out, size, &pos, " threads");
+    for (i = 0; i < 8; i++) {
+        GSscript::TigaThread* t = tiga->threads[i];
+        if (t == 0 || t->state == 0) {
+            continue;
+        }
+        running++;
+        const char* name = "unknown";
+        FuncEntry* found = 0;
+        for (FuncEntry* e = tiga->funcs; e != tiga->funcs + tiga->funcCount; e++) {
+            FuncEntry* prev = found;
+            found = e;
+            if (e->code == t->ctx.pc) break;
+            if (e->code > t->ctx.pc) { found = prev; break; }
+        }
+        if (found != 0) {
+            name = found->name;
+        }
+        tigaDbgPut(out, size, &pos, "; #");
+        tigaDbgNum(out, size, &pos, i);
+        tigaDbgPut(out, size, &pos, " line ");
+        tigaDbgNum(out, size, &pos, t->line);
+        tigaDbgPut(out, size, &pos, " sp ");
+        tigaDbgNum(out, size, &pos, (s32)(t->ctx.sp - t->ctx.stackBase));
+        tigaDbgPut(out, size, &pos, " ");
+        tigaDbgPut(out, size, &pos, name);
+    }
+    return running;
+}
+#endif
