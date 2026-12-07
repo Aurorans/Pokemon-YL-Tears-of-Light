@@ -332,30 +332,31 @@ void peBankStop(peBank* bank) {
     }
 }
 
+static inline GSgfxLayerID peGetLayerID(GSgfxLayer* layer) {
+    return layer->id;
+}
+
 void peBankRender(peBank* bank) {
-    if (bank != 0 && (bank->flags & 1) && (bank->flags & 4) && (bank->flags & 8)) {
-        s32 mask = 1 << (*(s32*)&g_current_layer->id);
-        if (g_render_pass == 1) {
-            mask <<= 16;
-        }
-        if (!(bank->renderMask & mask)) {
-            g_currentBank = bank;
-            g_currentBound = (bank->flags & 0x10) ? (GSbound*)bank->bound : 0;
-            if (particleEnginePrepareRender(bank->engine)) {
-                bank->renderMask |= mask;
-                (*(GSgfxMatrixStack**)&g_current_layer->matrixStack)->push(g_CameraMatrix);
-                g_bank_token = 0;
-                bank->node.Render(bank->data->emitter);
-                if (g_bank_token != 0) {
-                    bank->token = g_bank_token;
-                }
-                if ((bank->flags & 0x10) && (bank->flags & 0x20) && (*(s32*)&g_current_layer->id) == 4 && g_render_pass == 1) {
-                    GSboundDraw((GSbound*)bank->bound, g_current_layer);
-                }
-                (*(GSgfxMatrixStack**)&g_current_layer->matrixStack)->pop();
-            }
-        }
+    u32 mask;
+    if (bank == 0) return;
+    if (!(bank->flags & 1)) return;
+    if (!(bank->flags & 4)) return;
+    if (!(bank->flags & 8)) return;
+    mask = 1 << peGetLayerID(g_current_layer);
+    if (g_render_pass == 1) mask <<= 16;
+    if (bank->renderMask & mask) return;
+    g_currentBank = bank;
+    g_currentBound = (bank->flags & 0x10) ? (GSbound*)bank->bound : 0;
+    if (!particleEnginePrepareRender(bank->engine)) return;
+    bank->renderMask |= mask;
+    (*(GSgfxMatrixStack**)&g_current_layer->matrixStack)->push(g_CameraMatrix);
+    g_bank_token = 0;
+    bank->node.Render(bank->data->emitter);
+    if (g_bank_token != 0) bank->token = g_bank_token;
+    if ((bank->flags & 0x10) && (bank->flags & 0x20) && (*(s32*)&g_current_layer->id) == 4 && g_render_pass == 1) {
+        GSboundDraw((GSbound*)bank->bound, g_current_layer);
     }
+    (*(GSgfxMatrixStack**)&g_current_layer->matrixStack)->pop();
 }
 
 void peBankUpdate(peBank* bank, f32 dt) {
@@ -533,57 +534,58 @@ peBank* peBankCreate(_gpdHeader* file) {
             }
         }
         u16 maximum = bank->maxParticles;
+        g_maxEmitParams = ((maximum + 9) / 10) * 10;
         g_emitParamsBank = bank;
-        u16 m = ((maximum + 9) / 10) * 10;
-        g_maxEmitParams = m;
-        g_emitParams = (GC_NEW_NOTE(sizeof(_EmitParams) * (m), 72 * (m) + 16) new _EmitParams[m]);
+        g_emitParams = (GC_NEW_NOTE(sizeof(_EmitParams) * (g_maxEmitParams), 72 * (g_maxEmitParams) + 16) new _EmitParams[g_maxEmitParams]);
         g_particle_debug_stats.emitMem += g_maxEmitParams * sizeof(_EmitParams);
         g_particle_debug_stats.total += g_maxEmitParams * sizeof(_EmitParams);
     }
     return bank;
 }
 
-void peBankFreeFile(_gpdHeader* file) {
-    if (file->magic != 0x1F056DA || file->version != 0x30002) {
-        return;
-    }
-    if (file->refCount == 0) {
-        char* bankData = (char*)file + 0x10;
-        bankData += file->count * sizeof(_gpdResourceItem);
-        _peFreeInternalBankData((_particleData*)bankData);
-        u32 n = file->count;
-        _gpdResourceItem* it = file->items;
-        for (; n != 0; it++, n--) {
-            if ((it->flags & 0x40) == 0x40) {
-                switch (it->type) {
-                case 0:
-                    GStextureFree((GStexture*)it->data);
-                    break;
-                case 3: {
-                    u16 id = (u16)((s32)(u32)it->data - 1);
-                    u32 m = shapeGetUsedMemorySize(id);
-                    g_particle_debug_stats.shapeMem -= m;
-                    g_particle_debug_stats.total -= m;
-                    shapeRelease(id);
-                    break;
+void peBankFreeFile(_gpdHeader* fileData) {
+    gc_ptr32(GStexture)* textures;
+    u32 index;
+    u32 textureCount;
+    u16 shape;
+    u32 size;
+    char* bankData;
+    _gpdResourceItem* resource;
+    _gpdHeader* file;
+    u32 resourceCount;
+    file = fileData;
+    if (file->magic != 0x1F056DA || file->version != 0x30002) return;
+    if (file->refCount) return;
+    bankData = (char*)file + 0x10;
+    bankData += file->count * sizeof(_gpdResourceItem);
+    _peFreeInternalBankData((_particleData*)bankData);
+    resource = file->items;
+    resourceCount = file->count;
+    while (resourceCount) {
+        if ((resource->flags & 0x40) == 0x40) {
+            switch (resource->type) {
+            case 0:
+                GStextureFree((GStexture*)resource->data);
+                break;
+            case 3:
+                shape = (s32)(u32)resource->data - 1;
+                size = shapeGetUsedMemorySize(shape);
+                g_particle_debug_stats.shapeMem -= size;
+                g_particle_debug_stats.total -= size;
+                shapeRelease(shape);
+                break;
+            case 2:
+                textureCount = ((gc_be32*)resource->data)[0];
+                textures = (gc_ptr32(GStexture)*)((gc_be32*)resource->data + 1);
+                for (index = 0; index < textureCount; index++, textures++) {
+                    if (*textures) GStextureFree(*textures);
                 }
-                case 2: {
-                    gc_be32* arr = (gc_be32*)it->data;
-                    gc_ptr32(GStexture)* t = (gc_ptr32(GStexture)*)(arr + 1);
-                    u32 i = 0;
-                    u32 cnt = arr[0];
-                    for (; i < cnt; i++, t++) {
-                        if (*t != 0) {
-                            GStextureFree(*t);
-                        }
-                    }
-                    break;
-                }
-                }
+                break;
             }
         }
+        resource++;
+        resourceCount--;
     }
-
 }
 
 _gpdHeader* peBankLoadFile(_gpdHeader* fileData) {

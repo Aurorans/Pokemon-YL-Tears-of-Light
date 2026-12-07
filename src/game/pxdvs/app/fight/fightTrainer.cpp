@@ -492,10 +492,63 @@ static inline u8 _esabaGetMinLevel(u32 index, u8 k) {
     return table != 0 ? table->entries[k].minLevel : 0;
 }
 
+#ifndef __MWERKS__
+extern "C" { GCuptr (*PortXD_ThrowActorSequence)(void* trainer, void* fo, u32 kind) = 0; }
+struct PcThrowActor {
+    void* trainer;
+    void* fo;
+    u32 kind;
+    GCuptr seq;
+};
+static PcThrowActor pcThrowActors[8];
+extern "C" GCuptr pcThrowActor(void* trainer, void* fo, u32 kind, GCuptr def, int first, int last)
+{
+    int i;
+    if (PortXD_ThrowActorSequence == 0) {
+        return def;
+    }
+    for (i = 0; i < 8; i++) {
+        PcThrowActor* a = &pcThrowActors[i];
+        if (a->seq != 0 && a->trainer == trainer && a->fo == fo && a->kind == kind) {
+            GCuptr seq = a->seq;
+            if (first || last) {
+                a->seq = 0;
+            }
+            if (!first) {
+                return seq;
+            }
+            break;
+        }
+    }
+    if (!first) {
+        return def;
+    }
+    GCuptr answer = PortXD_ThrowActorSequence(trainer, fo, kind);
+    if (answer == 0) {
+        return def;
+    }
+    if (!last) {
+        for (i = 0; i < 8; i++) {
+            if (pcThrowActors[i].seq == 0) {
+                pcThrowActors[i].trainer = trainer;
+                pcThrowActors[i].fo = fo;
+                pcThrowActors[i].kind = kind;
+                pcThrowActors[i].seq = answer;
+                break;
+            }
+        }
+    }
+    return answer;
+}
+#define PC_THROW_ACTOR(t, f, k, def, first, last) pcThrowActor((void*)(t), (void*)(f), (k), (def), (first), (last))
+#else
+#define PC_THROW_ACTOR(t, f, k, def, first, last) (def)
+#endif
+
 extern "C" {
 
 void fightTrainerBallThrowEffect(FightTrainer* trainer, FightOutPokemon* fo, u8 mode) {
-    GCuptr seq = fightTrainer_GetSequencePtr(trainer);
+    GCuptr seq = PC_THROW_ACTOR(trainer, fo, 0, fightTrainer_GetSequencePtr(trainer), mode == 0, mode == 3);
     u16 wzx;
     GCuptr waza;
 
@@ -518,7 +571,8 @@ void fightTrainerBallThrowEffect(FightTrainer* trainer, FightOutPokemon* fo, u8 
 }
 
 void fightTrainerHokakuThrowEffect(FightTrainer* trainer, u16 ballId, u8 mode) {
-    GCuptr seq = fightTrainer_GetSequencePtr(trainer);
+    GCuptr seq = PC_THROW_ACTOR(trainer, 0, 1, fightTrainer_GetSequencePtr(trainer), mode == 0 || mode == 3,
+                                mode == 2 || mode == 6);
     GCuptr waza;
     u16 wzx;
     u8 snatch;
@@ -579,7 +633,7 @@ void fightTrainerHokakuThrowEffect(FightTrainer* trainer, u16 ballId, u8 mode) {
 }
 
 void fightTrainerCallEffect(FightTrainer* trainer, u8 mode) {
-    GCuptr seq = fightTrainer_GetSequencePtr(trainer);
+    GCuptr seq = PC_THROW_ACTOR(trainer, 0, 2, fightTrainer_GetSequencePtr(trainer), mode == 0, mode == 3);
     GCuptr waza;
 
     if (seq == 0) {

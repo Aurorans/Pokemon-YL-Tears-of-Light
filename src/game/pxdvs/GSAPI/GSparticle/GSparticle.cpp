@@ -343,12 +343,7 @@ void* memset(void* dst, int val, size_t n);
 s32 particleEngineInit();
 s32 particleEnginePostUpdate();
 s32 particleEngineRender(void*);
-#ifdef __MWERKS__
-s32 particleEngineUpdate(u8, f32);
-#else
 void particleEngineUpdate(f32 dt);
-#define particleEngineUpdate(rate, dt) ((void)(rate), particleEngineUpdate(dt))
-#endif
 void* peBankCreate(GCsptr);
 s32 peBankFree(void*);
 s32 peBankFreeFile(GCsptr);
@@ -2191,8 +2186,7 @@ static void _particlePreUpdate(float frames) {
             psExecGenerator(0);
         }
     }
-    u32 rate = GSgfxVideoGetVsyncRate();
-    particleEngineUpdate(rate, frames / (f32)rate);
+    particleEngineUpdate(frames / (f32)GSgfxVideoGetVsyncRate());
     psDispBeginFrame();
     GSgfxPerfbarCPUEntry(perf);
 }

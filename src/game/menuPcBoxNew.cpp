@@ -223,6 +223,8 @@ SelectMenu _selectMenuTbl[3] = {
 };
 
 #ifndef __MWERKS__
+extern "C" { int menuPcBoxStartAtPokemon = 0; }
+static int _portPcBoxDirectPokemon = 0;
 extern "C" s32 PortXD_PcMenuExtraRow(void);
 extern "C" s32 PortXD_PcMenuExtraSelected(s32 msgId);
 static SelectMenu _portPcTopMenu[2];
@@ -545,6 +547,13 @@ void CmenuPcBox::loop()
             }
             menuPcBoxPokemon(_menuGlobalState);
             localWindowCreateAll();
+#ifndef __MWERKS__
+            if (_portPcBoxDirectPokemon) {
+                _portPcBoxDirectPokemon = 0;
+                state.change(11);
+                break;
+            }
+#endif
             if (_menuGlobalState.cancel) {
                 state.change(11);
             } else if (_menuGlobalState.next == 2) {
@@ -684,6 +693,13 @@ void CmenuPcBox::main(CMenuGlobalState::enumCallFrom from)
     case 0:
         menuPtPlaySe(0x447);
         loadedB = 1;
+#ifndef __MWERKS__
+        if (menuPcBoxStartAtPokemon) {
+            menuPcBoxStartAtPokemon = 0;
+            _portPcBoxDirectPokemon = 1;
+            state.change(5);
+        } else
+#endif
         state.change(0);
         loop();
         localWindowDeleteAll();

@@ -112,7 +112,6 @@ struct MENU_DATA_dd_ {
     u8 b2rest : 5)
     u8 b3;
     u8 b4;
-    u8 pad5;
     s16 s6;
     s16 s8;
     s16 sA;
@@ -997,27 +996,11 @@ static void _tutorialWindowCursorFunc(tagWINDOW_WORK* w)
 s32 CMetaMenu::actionMenu(u32* list, int a, s32 count, s32 b, s32 defaultSel)
 {
     MENU_DATA_dd_* m = (MENU_DATA_dd_*)menuDataBiosGetPtr(0x59);
-    u8 b1, b0;
-    u8 b2, b3, b4;
-    s16 s6, s8, sA;
-    void (*f0)(tagWINDOW_WORK*);
-    void (*f1)(tagWINDOW_WORK*);
-    s32 i14, i18;
+    MENU_DATA_dd_ saved;
     if (tutorialMode) {
-        _selectItemQuantity = count;
+        _selectItemQuantity = a;
         _pThis = this;
-        b1 = *((u8*)m + 1);
-        b2 = *((u8*)m + 2);
-        b3 = m->b3;
-        b4 = m->b4;
-        s6 = m->s6;
-        s8 = m->s8;
-        sA = m->sA;
-        f0 = m->cursorFunc;
-        f1 = m->buttonFunc;
-        i14 = m->i14;
-        i18 = m->i18;
-        b0 = m->b0;
+        saved = *m;
         m->b1mode = 4;
         m->cursorFunc = _tutorialWindowCursorFunc;
         m->b2mode = 4;
@@ -1025,20 +1008,7 @@ s32 CMetaMenu::actionMenu(u32* list, int a, s32 count, s32 b, s32 defaultSel)
     }
     s32 r = menuSubOpenSelect(0, list, a, count, b, defaultSel);
     if (r == -1) r = a - 1;
-    if (tutorialMode) {
-        m->b0 = b0;
-        *((u8*)m + 2) = b2;
-        *((u8*)m + 1) = b1;
-        m->b3 = b3;
-        m->b4 = b4;
-        m->s6 = s6;
-        m->s8 = s8;
-        m->sA = sA;
-        m->cursorFunc = f0;
-        m->buttonFunc = f1;
-        m->i14 = i14;
-        m->i18 = i18;
-    }
+    if (tutorialMode) *m = saved;
     return r;
 }
 
@@ -1237,12 +1207,11 @@ f32 CMetaMenu::calcAnimationTimeRate0to1to0(f32 sec)
     return v;
 }
 
-s32 CMetaMenu::calcAnimationTimeRate0toX(f32 sec, s32 n)
+s32 CMetaMenu::calcAnimationTimeRate0toX(f32 time, s32 count)
 {
-    s32 m = n + 1;
-    f32 v = (f32)m * calcAnimationTimeRate0to1(sec);
-    if ((f32)n < v) v = (f32)n;
-    return (s32)v;
+    f32 rate = calcAnimationTimeRate0to1(time);
+    rate = count < ((count + 1) * rate) ? count : ((count + 1) * rate);
+    return (s32)rate;
 }
 
 void CMetaMenu::waitAtTime(f32 limit)
@@ -1495,18 +1464,16 @@ void CMenuPokemonCursor::draw()
         if (flag) col = 0xFFC800FF; else col = 0xFFFFFFFF;
         if (!isCatchPokemon()) {
             MENU_SPRITE_dd_* sp = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x216));
-            short w = sp->w;
-            short h = sp->h;
-            int off = (short)(5.0f * pulse);
+            s32 w = sp->w, h = sp->h;
+            s32 off = (short)(5.0f * pulse);
+            s32 top, left;
             if (off > 4) off = 4;
-            short y1 = p.y + 4 + off;
-            short x1 = p.x + 4 + off;
-            menuPtSpriteDrawColor(0x216, x1, y1, w, h, col);
-            short x2 = p.x + 0x32 - off;
-            menuPtSpriteDrawColor(0x216, x2, y1, -w, h, col);
-            short y2 = p.y + 0x32 - off;
-            menuPtSpriteDrawColor(0x216, x1, y2, w, -h, col);
-            menuPtSpriteDrawColor(0x216, x2, y2, -w, -h, col);
+            left = p.x + off;
+            top = p.y + off;
+            menuPtSpriteDrawColor(0x216, (short)(left + 4), (short)(top + 4), w, h, col);
+            menuPtSpriteDrawColor(0x216, (short)(p.x + 0x32 - off), (short)(top + 4), -w, h, col);
+            menuPtSpriteDrawColor(0x216, (short)(left + 4), (short)(p.y + 0x32 - off), w, -h, col);
+            menuPtSpriteDrawColor(0x216, (short)(p.x + 0x32 - off), (short)(p.y + 0x32 - off), -w, -h, col);
         } else {
             menuPtSpriteDrawColor(0x215, (short)(p.x + 0xE), (short)(p.y + 0xE), (col & 0xFFFFFF00) | (short)(155.0f * pulse + 100.0f));
         }

@@ -529,25 +529,28 @@ struct peNodeView {
     u8 visible;
 };
 
-inline void peParticleContainer::hideNode(peNodeView* n) {
-    peDLView* d;
-    u16* idx = NULL;
-    u32 hasColor2 = (GC_AT(u32, data, 0) >> 25) & 1;
-    d = (peDLView*)dl[cur];
-    n->visible = 0;
-    u16 off = n->vtx * 4;
+static inline u8* peDLVertexData(peDLView* d, u16 vertex) {
     if (d->flags & 1) {
-        idx = (u16*)(d->buf + off * d->stride + 3);
+        return d->buf + vertex * d->stride + 3;
     }
-    for (u16 i = 4; i-- != 0;) {
-        idx[0] = 0xffff;
-        idx[1] = 0xffff;
-        idx[2] = 0xffff;
-        idx += 3;
-        if (hasColor2) {
-            *idx = 0xffff;
-            idx += 1;
-        }
+    return 0;
+}
+
+inline void peParticleContainer::hideNode(peNodeView* n) {
+    peDLView* d = (peDLView*)dl[cur];
+    u32 flags;
+    u16* idx;
+    bool extended;
+    flags = GC_AT(u32, data, 0);
+    extended = (flags & 0x02000000) != 0;
+    n->visible = 0;
+    idx = (u16*)peDLVertexData(d, n->vtx * 4);
+    for (u16 corners = 4; corners--;) {
+        *idx++ = 0xffff;
+        *idx++ = 0xffff;
+        *idx++ = 0xffff;
+        if (extended)
+            *idx++ = 0xffff;
     }
     d->flags |= 2;
 }
@@ -1093,16 +1096,13 @@ void peParticleNode::Render(_peParticle* part, GSgfxDL* dl, char* colors) {
 }
 }
 void peParticleNode::Start(peEmitterNode* emitter, _peParticle* particle, GSgfxDL* dl, _EmitParams* params) {
-    u32 flags;
-    u32 quad;
-    f32 r;
-    u16 offset;
-    u16 base;
+    u8 words;
     u16* idx;
+    u16 base;
     u16 i;
-
-    flags = GC_AT(u32, particle, 0);
-    quad = (flags >> 25) & 1;
+    f32 r;
+    u32 flags = GC_AT(u32, particle, 0);
+    bool quad = (flags & 0x02000000) != 0;
     if ((dl->flags & 1) == 1) {
         ((peNode*)this)->Start(emitter, params);
         PE_NODE_F(this, u8, 0x35) = 0;
@@ -1128,10 +1128,9 @@ void peParticleNode::Start(peEmitterNode* emitter, _peParticle* particle, GSgfxD
         } else {
             PE_NODE_F(this, u8, 0x34) = 0;
         }
-        offset = PE_NODE_F(this, u16, 0x32) * 4;
-        base = (u8)((quad != 0) + 13);
-        base = base * (PE_NODE_F(this, u16, 0x30));
-        idx = (u16*)peParticleVertexData((peParticleDLView*)dl, offset);
+        words = 13 + (quad != 0);
+        base = PE_NODE_F(this, u16, 0x30) * words;
+        idx = (u16*)peParticleVertexData((peParticleDLView*)dl, PE_NODE_F(this, u16, 0x32) * 4);
         i = 0;
         for (; i < 4; ++i) {
             PE_DL_W16(idx, u16, 0, base + i * 3);

@@ -898,7 +898,7 @@ void peParticleStripNode::UpdateRenderData(peEmitterNode* emitter, _peParticleSt
     peEmitterNodeData* e = (peEmitterNodeData*)emitter;
     peStripDef* p = (peStripDef*)strip;
     u32 flags = p->flags;
-    u32 hasColor2 = (flags >> 18) & 1;
+    bool hasColor2 = (flags & 0x40000) != 0;
     peStripNodeData* n = (peStripNodeData*)this;
 
     {

@@ -172,7 +172,9 @@ static const u8 MaxLenJP[7] = {5, 5, 5, 8, 5, 5, 10};
 #define NE_NSHEET (PORT_TEXT_JP() ? 3 : 2)
 #define NE_DAKU (PORT_TEXT_JP() ? DakuHanTblJP : DakuHanTbl)
 #define NE_NDAKU (PORT_TEXT_JP() ? 3 : 2)
-#define NE_MAXLEN(m) (PORT_TEXT_JP() ? (int)MaxLenJP[m] : (int)ModeData[m].maxLen)
+extern "C" { u32 menuNameEntryPortTitle = 0; s32 menuNameEntryPortMaxLen = 0; }
+#define NE_MAXLEN(m) (menuNameEntryPortMaxLen > 0 && menuNameEntryPortMaxLen <= 10 ? (int)menuNameEntryPortMaxLen :                       PORT_TEXT_JP() ? (int)MaxLenJP[m] : (int)ModeData[m].maxLen)
+#define NE_TITLE(m) (menuNameEntryPortTitle != 0 ? menuNameEntryPortTitle : ModeData[m].titleMsg)
 #define NE_JP(us, jp) (PORT_TEXT_JP() ? (jp) : (us))
 #else
 #define NE_SHEETS SheetData
@@ -180,6 +182,7 @@ static const u8 MaxLenJP[7] = {5, 5, 5, 8, 5, 5, 10};
 #define NE_DAKU DakuHanTbl
 #define NE_NDAKU 2
 #define NE_MAXLEN(m) ModeData[m].maxLen
+#define NE_TITLE(m) ModeData[m].titleMsg
 #define NE_JP(us, jp) (us)
 #endif
 
@@ -1332,13 +1335,13 @@ s32 menuNameEntryDrawTitle(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
                 id = 1;
             }
             msgctrlSetValue(0x4E, id);
-            DRAW_TITLE(ModeData[a->mode].titleMsg)
+            DRAW_TITLE(NE_TITLE(a->mode))
             break;
         }
         case 5: {
             u16 id = pokemonBiosGetPokemonDataId((Pokemon*)a->param);
             msgctrlSetValue(0x4E, id);
-            DRAW_TITLE(ModeData[a->mode].titleMsg)
+            DRAW_TITLE(NE_TITLE(a->mode))
             break;
         }
         case 4: {
@@ -1350,11 +1353,11 @@ s32 menuNameEntryDrawTitle(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
                 id = 1;
             }
             msgctrlSetValue(0x4E, id);
-            DRAW_TITLE(ModeData[a->mode].titleMsg)
+            DRAW_TITLE(NE_TITLE(a->mode))
             break;
         }
         default:
-            DRAW_TITLE(ModeData[a->mode].titleMsg)
+            DRAW_TITLE(NE_TITLE(a->mode))
             break;
         }
     }

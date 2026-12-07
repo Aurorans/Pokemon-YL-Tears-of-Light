@@ -150,26 +150,26 @@ static inline void copyEvent(EventTri* dst, EventTri* src) {
 
 static int getMdlEventListPass(GSvec* start, GSvec* end, CCD_THRUMDL_HEAD* head, GSmtx* mtx, GSmtx* rot,
                                EventTri* out) {
-    EventTri* cur;
-    ThruTri* tri;
-    u32 i;
-    int count;
-    Vec3 verts[3];
+    f32 t;
     Vec3 normal;
     Vec3 dir;
     Vec3 cp;
-    f32 t;
+    Vec3 verts[3];
+    ThruTri* cursor;
+    u32 i;
+    s32 count;
 
     count = 0;
     PSVECSubtract(end, start, &dir);
-    cur = out;
-    i = 0;
-    tri = head->tris;
-    for (; i < head->numTris && count < 4; i++, tri++) {
-        int j;
+    cursor = head->tris;
+    for (i = 0; i < (u32)head->numTris && count < 4; i++, cursor++) {
+        ThruTri* tri = cursor;
+        s32 j;
+        s32 k;
+        bool hit;
 
         for (j = 0; j < count; j++) {
-            if (tri->id == out[j].id) {
+            if (out[j].id == tri->id) {
                 break;
             }
         }
@@ -180,11 +180,10 @@ static int getMdlEventListPass(GSvec* start, GSvec* end, CCD_THRUMDL_HEAD* head,
         if (PSVECDotProduct(&normal, &dir) >= 0.0f) {
             continue;
         }
-        for (j = 0; j < 3; j++) {
-            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[j]), &verts[j]);
+        for (k = 0; k < 3; k++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[k]), &verts[k]);
         }
-        bool hit;
-        if (!GScolsys2UtilGetCpPlaneLine(&cp, &t, &normal, verts, start, end)) {
+        if (!GScolsys2UtilGetCpPlaneLine(&cp, &t, &normal, &verts[0], start, end)) {
             hit = false;
         } else if (t < 0.0f || t > 1.0f) {
             hit = false;
@@ -193,16 +192,14 @@ static int getMdlEventListPass(GSvec* start, GSvec* end, CCD_THRUMDL_HEAD* head,
         } else {
             hit = true;
         }
-        if (hit) {
-            u16 id = tri->id;
-            count++;
-            cur->v[0].x = verts[0].x; cur->v[0].y = verts[0].y; cur->v[0].z = verts[0].z;
-            cur->v[1].x = verts[1].x; cur->v[1].y = verts[1].y; cur->v[1].z = verts[1].z;
-            cur->v[2].x = verts[2].x; cur->v[2].y = verts[2].y; cur->v[2].z = verts[2].z;
-            cur->normal = normal;
-            cur->id = id;
-            cur++;
+        if (!hit) {
+            continue;
         }
+        u16 id = tri->id;
+        for (s32 p = 0; p < 3; p++) static_cast<Vec3&>(out[count].v[p]) = verts[p];
+        static_cast<Vec3&>(out[count].normal) = normal;
+        out[count].id = id;
+        count++;
     }
     return count;
 }
@@ -317,140 +314,172 @@ int GScolsys2ThruPassEventID(GSvec* start, GSvec* end, EventTri* out) {
 }
 }
 
+static inline void getThruCellBounds(GSvec* pos, f32 radius, CCD_THRUMDL_HEAD* head, s32* x0, s32* z0, s32* x1, s32* z1) {
+    Vec3 minimum, maximum;
+    minimum.x = pos->x - radius;
+    minimum.z = pos->z - radius;
+    maximum.x = pos->x + radius;
+    maximum.z = pos->z + radius;
+    (*x0) = (s32)((minimum.x - head->minX) / head->cellWidth);
+
+    if ((*x0) < 0) {
+        (*x0) = 0;
+    }
+    (*z0) = (s32)((minimum.z - head->minZ) / head->cellDepth);
+
+    if ((*z0) < 0) {
+        (*z0) = 0;
+    }
+    (*x1) = (s32)((maximum.x - head->minX) / head->cellWidth);
+
+    if ((*x1) > head->cellsX - 1) {
+        (*x1) = head->cellsX - 1;
+    }
+    (*z1) = (s32)((maximum.z - head->minZ) / head->cellDepth);
+
+    if ((*z1) > head->cellsZ - 1) {
+        (*z1) = head->cellsZ - 1;
+    }
+}
+
 static int getFixedMdlEventList(GSvec* pos, GSvec* dir, f32 radius, CCD_THRUMDL_HEAD* head, EventTri* out) {
-    f32 minX, minZ, maxX, maxZ;
-    s32 x0, z0, x1, z1;
-    s32 gx, gz;
-    EventTri* cur;
-    int count;
-    int j;
-    f32 radiusSq;
-    GridCell* cell;
-    gc_be32* index;
     ThruTri* tri;
     u32 t;
+    GridCell* cell;
+    gc_be32* index;
+    s32 gx;
+    s32 x0;
+    s32 z0;
+    s32 x1;
+    s32 z1;
+    s32 count;
+    s32 gz;
+    f32 radiusSq;
 
     count = 0;
-    minX = pos->x - radius;
-    maxX = pos->x + radius;
-    minZ = pos->z - radius;
-    maxZ = pos->z + radius;
-    x0 = (minX - head->minX) / head->cellWidth;
-    if (x0 < 0) {
-        x0 = 0;
-    }
-    z0 = (minZ - head->minZ) / head->cellDepth;
-    if (z0 < 0) {
-        z0 = 0;
-    }
-    x1 = (maxX - head->minX) / head->cellWidth;
-    if (x1 > head->cellsX - 1) {
-        x1 = head->cellsX - 1;
-    }
-    z1 = (maxZ - head->minZ) / head->cellDepth;
-    if (z1 > head->cellsZ - 1) {
-        z1 = head->cellsZ - 1;
-    }
+    getThruCellBounds(pos, radius, head, &x0, &z0, &x1, &z1);
     radiusSq = radius * radius;
-
-    cur = out;
     for (gz = z0; gz <= z1 && count < 4; gz++) {
-        cell = &head->cells[x0 + gz * head->cellsX];
+        cell = head->cells;
+        cell += x0 + gz * head->cellsX;
+
         for (gx = x0; gx <= x1 && count < 4; gx++, cell++) {
-            index = &head->indices[cell->first];
-            for (t = 0; t < cell->count && count < 4; t++, index++) {
-                tri = &head->tris[*index];
-                for (j = 0; j < count; j++) {
-                    if (tri->id == out[j].id) {
-                        break;
+            index = head->indices;
+            index += cell->first;
+
+            for (t = 0; t < (u32)cell->count && count < 4; t++, index++) {
+                tri = head->tris;
+                tri += *index;
+
+                {
+                    s32 j;
+
+                    for (j = 0; j < count; j++) {
+                        if (out[j].id == tri->id) {
+                            break;
+                        }
                     }
-                }
-                if (j < count) {
-                    continue;
+                    if (j < count) {
+                        continue;
+                    }
                 }
                 if (PSVECDotProduct(GC_VEC3P(Vec3, &tri->normal), dir) >= 0.0f) {
                     continue;
                 }
-                if (chkFace(GC_VEC3AP(Vec3, tri->v, 3), GC_VEC3P(Vec3, &tri->normal), pos, radiusSq)) {
-                    u16 id = tri->id;
-                    cur = &out[count];
-                    count++;
-                    cur->v[0].x = tri->v[0].x; cur->v[0].y = tri->v[0].y; cur->v[0].z = tri->v[0].z;
-                    cur->v[1].x = tri->v[1].x; cur->v[1].y = tri->v[1].y; cur->v[1].z = tri->v[1].z;
-                    cur->v[2].x = tri->v[2].x; cur->v[2].y = tri->v[2].y; cur->v[2].z = tri->v[2].z;
-                    GC_VEC3(cur->normal, tri->normal);
-                    cur->id = id;
-                }
+                if (!chkFace(GC_VEC3AP(Vec3, tri->v, 3), GC_VEC3P(Vec3, &tri->normal), pos, radiusSq)) continue;
+                u16 id = tri->id;
+                GC_VEC3(static_cast<Vec3&>(out[count].v[0]), tri->v[0]);
+                GC_VEC3(static_cast<Vec3&>(out[count].v[1]), tri->v[1]);
+                GC_VEC3(static_cast<Vec3&>(out[count].v[2]), tri->v[2]);
+                GC_VEC3(static_cast<Vec3&>(out[count].normal), tri->normal);
+                out[count].id = id;
+                count++;
             }
         }
     }
-
-    cur = out + count;
     for (gz = z0; gz <= z1 && count < 4; gz++) {
-        cell = &head->cells[x0 + gz * head->cellsX];
+        cell = head->cells;
+        cell += x0 + gz * head->cellsX;
+
         for (gx = x0; gx <= x1 && count < 4; gx++, cell++) {
-            index = &head->indices[cell->first];
-            for (t = 0; t < cell->count && count < 4; t++, index++) {
-                tri = &head->tris[*index];
-                if (!(tri->flags & 7)) {
+            index = head->indices;
+            index += cell->first;
+
+            for (t = 0; t < (u32)cell->count && count < 4; t++, index++) {
+                tri = head->tris;
+                tri += *index;
+                u16 flags = tri->flags;
+
+                if (!(flags & 7)) {
                     continue;
                 }
-                for (j = 0; j < count; j++) {
-                    if (tri->id == out[j].id) {
-                        break;
+
+                {
+                    s32 j;
+
+                    for (j = 0; j < count; j++) {
+                        if (out[j].id == tri->id) {
+                            break;
+                        }
                     }
-                }
-                if (j < count) {
-                    continue;
+                    if (j < count) {
+                        continue;
+                    }
                 }
                 if (PSVECDotProduct(GC_VEC3P(Vec3, &tri->normal), dir) >= 0.0f) {
                     continue;
                 }
-                if (chkEdges(tri, GC_VEC3AP(Vec3, tri->v, 3), GC_VEC3P(Vec3, &tri->normal), pos, radiusSq)) {
-                    u16 id = tri->id;
-                    cur = &out[count];
-                    count++;
-                    cur->v[0].x = tri->v[0].x; cur->v[0].y = tri->v[0].y; cur->v[0].z = tri->v[0].z;
-                    cur->v[1].x = tri->v[1].x; cur->v[1].y = tri->v[1].y; cur->v[1].z = tri->v[1].z;
-                    cur->v[2].x = tri->v[2].x; cur->v[2].y = tri->v[2].y; cur->v[2].z = tri->v[2].z;
-                    GC_VEC3(cur->normal, tri->normal);
-                    cur->id = id;
-                }
+                if (!chkEdges(tri, GC_VEC3AP(Vec3, tri->v, 3), GC_VEC3P(Vec3, &tri->normal), pos, radiusSq)) continue;
+                u16 id = tri->id;
+                GC_VEC3(static_cast<Vec3&>(out[count].v[0]), tri->v[0]);
+                GC_VEC3(static_cast<Vec3&>(out[count].v[1]), tri->v[1]);
+                GC_VEC3(static_cast<Vec3&>(out[count].v[2]), tri->v[2]);
+                GC_VEC3(static_cast<Vec3&>(out[count].normal), tri->normal);
+                out[count].id = id;
+                count++;
             }
         }
     }
-
-    cur = out + count;
     for (gz = z0; gz <= z1 && count < 4; gz++) {
-        cell = &head->cells[x0 + gz * head->cellsX];
+        cell = head->cells;
+        cell += x0 + gz * head->cellsX;
+
         for (gx = x0; gx <= x1 && count < 4; gx++, cell++) {
-            index = &head->indices[cell->first];
-            for (t = 0; t < cell->count && count < 4; t++, index++) {
-                tri = &head->tris[*index];
-                if (!(tri->flags & 7)) {
+            index = head->indices;
+            index += cell->first;
+
+            for (t = 0; t < (u32)cell->count && count < 4; t++, index++) {
+                tri = head->tris;
+                tri += *index;
+                u16 flags = tri->flags;
+
+                if (!(flags & 7)) {
                     continue;
                 }
-                for (j = 0; j < count; j++) {
-                    if (tri->id == out[j].id) {
-                        break;
+
+                {
+                    s32 j;
+
+                    for (j = 0; j < count; j++) {
+                        if (out[j].id == tri->id) {
+                            break;
+                        }
                     }
-                }
-                if (j < count) {
-                    continue;
+                    if (j < count) {
+                        continue;
+                    }
                 }
                 if (PSVECDotProduct(GC_VEC3P(Vec3, &tri->normal), dir) >= 0.0f) {
                     continue;
                 }
-                if (chkVerts(tri, GC_VEC3AP(Vec3, tri->v, 3), GC_VEC3P(Vec3, &tri->normal), pos, radiusSq)) {
-                    u16 id = tri->id;
-                    cur = &out[count];
-                    count++;
-                    cur->v[0].x = tri->v[0].x; cur->v[0].y = tri->v[0].y; cur->v[0].z = tri->v[0].z;
-                    cur->v[1].x = tri->v[1].x; cur->v[1].y = tri->v[1].y; cur->v[1].z = tri->v[1].z;
-                    cur->v[2].x = tri->v[2].x; cur->v[2].y = tri->v[2].y; cur->v[2].z = tri->v[2].z;
-                    GC_VEC3(cur->normal, tri->normal);
-                    cur->id = id;
-                }
+                if (!chkVerts(tri, GC_VEC3AP(Vec3, tri->v, 3), GC_VEC3P(Vec3, &tri->normal), pos, radiusSq)) continue;
+                u16 id = tri->id;
+                GC_VEC3(static_cast<Vec3&>(out[count].v[0]), tri->v[0]);
+                GC_VEC3(static_cast<Vec3&>(out[count].v[1]), tri->v[1]);
+                GC_VEC3(static_cast<Vec3&>(out[count].v[2]), tri->v[2]);
+                GC_VEC3(static_cast<Vec3&>(out[count].normal), tri->normal);
+                out[count].id = id;
+                count++;
             }
         }
     }
@@ -459,110 +488,122 @@ static int getFixedMdlEventList(GSvec* pos, GSvec* dir, f32 radius, CCD_THRUMDL_
 
 static int getMdlEventList(GSvec* pos, GSvec* dir, f32 radius, CCD_THRUMDL_HEAD* head, GSmtx* mtx, GSmtx* rot,
                            EventTri* out) {
-    Vec3 verts[3];
     Vec3 normal;
+    Vec3 verts[3];
+    ThruTri* cursor;
     f32 radiusSq = radius * radius;
-    int count;
-    ThruTri* tri;
+    s32 count;
     u32 i;
-    EventTri* cur;
-    s32 j;
 
     count = 0;
-    cur = out;
-    tri = head->tris;
-    for (i = 0; i < head->numTris && count < 4; i++, tri++) {
-        for (j = 0; j < count; j++) {
-            if (tri->id == out[j].id) {
-                break;
-            }
-        }
-        if (j < count) {
-            continue;
-        }
-        PSMTXMultVec(rot, GC_VEC3P(Vec3, &tri->normal), &normal);
-        if (PSVECDotProduct(&normal, dir) >= 0.0f) {
-            continue;
-        }
-        for (j = 0; j < 3; j++) {
-            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[j]), &verts[j]);
-        }
-        if (chkFace(verts, &normal, pos, radiusSq)) {
-            u16 id = tri->id;
-            count++;
-            cur->v[0].x = verts[0].x; cur->v[0].y = verts[0].y; cur->v[0].z = verts[0].z;
-            cur->v[1].x = verts[1].x; cur->v[1].y = verts[1].y; cur->v[1].z = verts[1].z;
-            cur->v[2].x = verts[2].x; cur->v[2].y = verts[2].y; cur->v[2].z = verts[2].z;
-            cur->normal = normal;
-            cur->id = id;
-            cur++;
-        }
-    }
+    cursor = head->tris;
+    for (i = 0; i < (u32)head->numTris && count < 4; i++, cursor++) {
+        ThruTri* tri = cursor;
+        s32 k;
 
-    cur = out + count;
-    tri = head->tris;
-    for (i = 0; i < head->numTris && count < 4; i++, tri++) {
-        if (!(tri->flags & 7)) {
-            continue;
-        }
-        for (j = 0; j < count; j++) {
-            if (tri->id == out[j].id) {
-                break;
-            }
-        }
-        if (j < count) {
-            continue;
-        }
-        PSMTXMultVec(rot, GC_VEC3P(Vec3, &tri->normal), &normal);
-        if (PSVECDotProduct(&normal, dir) >= 0.0f) {
-            continue;
-        }
-        for (j = 0; j < 3; j++) {
-            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[j]), &verts[j]);
-        }
-        if (chkEdges(tri, verts, &normal, pos, radiusSq)) {
-            u16 id = tri->id;
-            count++;
-            cur->v[0].x = verts[0].x; cur->v[0].y = verts[0].y; cur->v[0].z = verts[0].z;
-            cur->v[1].x = verts[1].x; cur->v[1].y = verts[1].y; cur->v[1].z = verts[1].z;
-            cur->v[2].x = verts[2].x; cur->v[2].y = verts[2].y; cur->v[2].z = verts[2].z;
-            cur->normal = normal;
-            cur->id = id;
-            cur++;
-        }
-    }
+        {
+            s32 j;
 
-    cur = out + count;
-    tri = head->tris;
-    for (i = 0; i < head->numTris && count < 4; i++, tri++) {
-        if (!(tri->flags & 7)) {
-            continue;
-        }
-        for (j = 0; j < count; j++) {
-            if (tri->id == out[j].id) {
-                break;
+            for (j = 0; j < count; j++) {
+                if (out[j].id == tri->id) {
+                    break;
+                }
             }
-        }
-        if (j < count) {
-            continue;
+            if (j < count) {
+                continue;
+            }
         }
         PSMTXMultVec(rot, GC_VEC3P(Vec3, &tri->normal), &normal);
         if (PSVECDotProduct(&normal, dir) >= 0.0f) {
             continue;
         }
-        for (j = 0; j < 3; j++) {
-            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[j]), &verts[j]);
+        for (k = 0; k < 3; k++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[k]), &verts[k]);
         }
-        if (chkVerts(tri, verts, &normal, pos, radiusSq)) {
-            u16 id = tri->id;
-            count++;
-            cur->v[0].x = verts[0].x; cur->v[0].y = verts[0].y; cur->v[0].z = verts[0].z;
-            cur->v[1].x = verts[1].x; cur->v[1].y = verts[1].y; cur->v[1].z = verts[1].z;
-            cur->v[2].x = verts[2].x; cur->v[2].y = verts[2].y; cur->v[2].z = verts[2].z;
-            cur->normal = normal;
-            cur->id = id;
-            cur++;
+        if (!chkFace(verts, &normal, pos, radiusSq)) continue;
+        u16 id = tri->id;
+        for (s32 p = 0; p < 3; p++) {
+            static_cast<Vec3&>(out[count].v[p]) = verts[p];
         }
+        static_cast<Vec3&>(out[count].normal) = normal;
+        out[count].id = id;
+        count++;
+    }
+    for (i = 0, cursor = head->tris;
+         i < (u32)head->numTris && count < 4;
+         i++, cursor++) {
+        ThruTri* tri = cursor;
+        u16 flags = tri->flags;
+        s32 k;
+
+        if (!(flags & 7)) {
+            continue;
+        }
+        {
+            s32 j;
+
+            for (j = 0; j < count; j++) {
+                if (out[j].id == tri->id) {
+                    break;
+                }
+            }
+            if (j < count) {
+                continue;
+            }
+        }
+        PSMTXMultVec(rot, GC_VEC3P(Vec3, &tri->normal), &normal);
+        if (PSVECDotProduct(&normal, dir) >= 0.0f) {
+            continue;
+        }
+        for (k = 0; k < 3; k++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[k]), &verts[k]);
+        }
+        if (!chkEdges(tri, verts, &normal, pos, radiusSq)) continue;
+        u16 id = tri->id;
+        for (s32 p = 0; p < 3; p++) {
+            static_cast<Vec3&>(out[count].v[p]) = verts[p];
+        }
+        static_cast<Vec3&>(out[count].normal) = normal;
+        out[count].id = id;
+        count++;
+    }
+    for (i = 0, cursor = head->tris;
+         i < (u32)head->numTris && count < 4;
+         i++, cursor++) {
+        ThruTri* tri = cursor;
+        u16 flags = tri->flags;
+        s32 k;
+
+        if (!(flags & 7)) {
+            continue;
+        }
+        {
+            s32 j;
+
+            for (j = 0; j < count; j++) {
+                if (out[j].id == tri->id) {
+                    break;
+                }
+            }
+            if (j < count) {
+                continue;
+            }
+        }
+        PSMTXMultVec(rot, GC_VEC3P(Vec3, &tri->normal), &normal);
+        if (PSVECDotProduct(&normal, dir) >= 0.0f) {
+            continue;
+        }
+        for (k = 0; k < 3; k++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[k]), &verts[k]);
+        }
+        if (!chkVerts(tri, verts, &normal, pos, radiusSq)) continue;
+        u16 id = tri->id;
+        for (s32 p = 0; p < 3; p++) {
+            static_cast<Vec3&>(out[count].v[p]) = verts[p];
+        }
+        static_cast<Vec3&>(out[count].normal) = normal;
+        out[count].id = id;
+        count++;
     }
     return count;
 }

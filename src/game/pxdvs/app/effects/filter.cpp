@@ -55,48 +55,42 @@ static inline u32 _getMapResID() {
     return floorDataBiosGetMapResID(floorDataBiosGetCurrentPtr());
 }
 
-void filterEffect::_stop() {
-    if (m_modulate != 0) {
-        if (m_target != 0) {
-            if (m_hasSaved != 0) {
-                GSmodelSetModulationColor((GSmodel*)m_target, m_saved);
-            } else {
-                GSmodelDisableModulation((GSmodel*)m_target);
-            }
-            if (m_resetPE != 0) {
-                GSmodelResetPEdescr((GSmodel*)m_target);
-            }
+inline void filterEffect::StopModulation() {
+    if (m_target != 0) {
+        if (m_hasSaved != 0) {
+            GSmodelSetModulationColor((GSmodel*)m_target, m_saved);
         } else {
-            u32 base;
-            SceneData* scene;
-            u32 mapRes;
-            u32 i;
-            u32 group;
-            void* res;
-            GSmodel* model;
-            group = floorGetCurrentGroupID();
-            mapRes = _getMapResID();
-            i = 0;
-            res = GSresGetResource(group, mapRes);
-            if (res != 0) {
-                scene = (SceneData*)HSD_ArchiveGetPublicAddress(res, "scene_data");
-                if (scene != 0) {
-                    if (scene->models != 0) {
-                        base = floorReadMakeModelResID(mapRes);
-                        while (scene->models[i] != 0) {
-                            model = (GSmodel*)GSresGetResource(group, base | i);
-                            if (model != 0) {
-                                GSmodelDisableModulation(model);
-                                if (m_resetPE != 0) {
-                                    GSmodelResetPEdescr(model);
-                                }
-                            }
-                            i++;
+            GSmodelDisableModulation((GSmodel*)m_target);
+        }
+        if (m_resetPE != 0) {
+            GSmodelResetPEdescr((GSmodel*)m_target);
+        }
+    } else {
+        u32 group = floorGetCurrentGroupID();
+        u32 mapRes = _getMapResID();
+        u32 i = 0;
+        void* res = GSresGetResource(group, mapRes);
+        if (res != 0) {
+            SceneData* scene = (SceneData*)HSD_ArchiveGetPublicAddress(res, "scene_data");
+            if (scene != 0 && scene->models != 0) {
+                u32 base = floorReadMakeModelResID(mapRes);
+                for (; scene->models[i] != 0; i++) {
+                    GSmodel* model = (GSmodel*)GSresGetResource(group, base | i);
+                    if (model != 0) {
+                        GSmodelDisableModulation(model);
+                        if (m_resetPE != 0) {
+                            GSmodelResetPEdescr(model);
                         }
                     }
                 }
             }
         }
+    }
+}
+
+void filterEffect::_stop() {
+    if (m_modulate != 0) {
+        StopModulation();
     } else if (m_target != 0) {
         GSfilterFree((GSfilterEntry*)m_target);
     }

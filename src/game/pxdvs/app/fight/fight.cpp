@@ -256,6 +256,9 @@ void fightInit() {
 }
 }
 
+#ifndef __MWERKS__
+extern "C" { void (*PortXD_AfterDeckLoad)(u32 encountId) = 0; }
+#endif
 extern "C++" {
 #pragma optimize_for_size on
 static void _fightInitialize(unsigned int p0, FloorEnterMode p1) {
@@ -269,6 +272,11 @@ static void _fightInitialize(unsigned int p0, FloorEnterMode p1) {
     GSlogWrite("---------- fight start !! ---------- \n");
     fightSetFightFlag(1);
     fightReadDeck(fightGetFightEncountDataId());
+#ifndef __MWERKS__
+    if (PortXD_AfterDeckLoad != 0) {
+        PortXD_AfterDeckLoad(fightGetFightEncountDataId());
+    }
+#endif
     if ((u8 *) UserWork == NULL) {
         UserWork = GSmemAlloc(0x20000U);
         fightSeq_ClearUserWork();

@@ -69,7 +69,7 @@ void winSpriteSetDisp(tagSPRITE_WORK* sp, bool on);
 MenuItem* menuItemBiosGetPtr(s32 menuID, u32 index);
 void spriteSetScissor(s32 layer, s32 x, s32 y, s32 w, s32 h);
 void spriteClearScissor(s32 layer);
-void GSmsgPrint2(s32 layer, PCARG(s16, s32) x, PCARG(s16, s32) y, u32 color, u32 msg);
+void GSmsgPrint2(s32 layer, s32 x, s32 y, u32 color, u32 msg);
 void GSmsgPrintRect(s32, s32, s32, s32, s32, u32, u32);
 void GSmsgPrintRight(s32 layer, s32 x, s32 y, s32 w, s32 h, u32 color, u32 msg);
 u32 GSmsgGetRect(u32 msg);
@@ -95,7 +95,7 @@ void* menuDataBiosGetPtr(s32 menuID);
 void winSeqSetMenu(s32 menuID, u32 id);
 void menuSetStatus(s32 menuID, s32 st);
 u32 GSflagGet(u32 id);
-bool GSflagTest(u32 id);
+u8 GSflagTest(u32 id);
 void GSflagOn(u32 id);
 void GSflagSet(u32 id, u32 value);
 u16 pokemonBiosGetPokemonDataId(Pokemon* poke);
@@ -611,7 +611,7 @@ s32 menuScriptMoneyDraw(tagWINDOW_WORK* w, tagSPRITE_WORK* sprite)
         case 0x65B: {
             msgctrlSetValue(0x50, heroGetStatus(0, 0xC, 0));
             s16 rw = GSmsgGetRect(0x434E) >> 16;
-            GSmsgPrint2(w->layer, sprite->w - rw, 0, -1, 0x434E);
+            GSmsgPrint2(w->layer, (s16)(sprite->w - rw), 0, -1, 0x434E);
             break;
         }
         case 0x65A:
@@ -623,7 +623,7 @@ s32 menuScriptMoneyDraw(tagWINDOW_WORK* w, tagSPRITE_WORK* sprite)
         case 0x65B: {
             msgctrlSetValue(0x50, heroGetStatus(0, 0xD, 0));
             s16 rw = GSmsgGetRect(0x434E) >> 16;
-            GSmsgPrint2(w->layer, sprite->w - rw, 0, -1, 0x434E);
+            GSmsgPrint2(w->layer, (s16)(sprite->w - rw), 0, -1, 0x434E);
             break;
         }
         case 0x65A:
@@ -736,40 +736,45 @@ static void _checkWazaRelease(void)
     }
 }
 
+static inline bool _checkProgress(u32 entry)
+{
+    return GSflagGet(0x3C4) >= flag_etc[entry].flagValue;
+}
+
 static u16 _checkWaza2(void)
 {
-    int i;
+    s32 i;
     u16 count = 0;
     u16 done = 0;
-    u16* ids = new u16[*wazaoshie_data_number];
-    bool* flags = new bool[*wazaoshie_data_number];
+    u16* ids;
+    u8* flags;
+
+    ids = new u16[*wazaoshie_data_number];
+    flags = new u8[*wazaoshie_data_number];
+
     for (i = 0; i < *wazaoshie_data_number; i++) {
-        u32 mission = wazaoshie_data[i].mission;
-        if (GSflagGet(0x3C4) >= flag_etc[mission].flagValue) {
-            u16 idx = count;
-            ids[idx] = wazaoshie_data[i].id;
-            flags[idx] = GSflagTest(wazaoshie_data[i].flag);
-            if (flags[idx]) {
+        if (_checkProgress(wazaoshie_data[i].mission)) {
+            ids[count] = wazaoshie_data[i].id;
+            flags[count] = GSflagTest(wazaoshie_data[i].flag);
+            if (flags[count]) {
                 done++;
             }
             count++;
         }
     }
+
     if (done == count) {
         count = 0;
     } else if (count != 0) {
         count++;
         _wazalist = new WAZAOSHIEDEF[count];
-        bool* fp = flags;
-        u16* ip = ids;
-        int last = count - 1;
-        int j;
-        for (j = 0; j < last; j++, ip++, fp++) {
-            _getWazaData(*ip, &_wazalist[j]);
-            _wazalist[j].flag = *fp;
+        for (i = 0; i < count - 1; i++) {
+            _getWazaData(ids[i], &_wazalist[i]);
+            _wazalist[i].flag = flags[i];
         }
-        _wazalist[j].id = 0;
+        _wazalist[i].id = 0;
     }
+
     delete[] ids;
     delete[] flags;
     return count;
@@ -820,115 +825,126 @@ void menuScriptEeveeCtrl(tagWINDOW_WORK* w)
 
 }
 
-static inline u32 copyWords(u16* src, u16* dst, int prev)
+static inline u32 copyWords(u16* dst, u16* src, s32 lastWord)
 {
-    int spaces = 0;
-    u32 k = 0;
-    for (;;) {
-        u16 ch = *src;
-        if (ch == 0x20 || ch == 0x3000) {
-            if (spaces == prev) {
+    s32 space;
+    u32 n;
+
+    space = 0;
+    n = 0;
+    while (true) {
+        if (src[n] == 0x20 || src[n] == 0x3000) {
+            if (space == lastWord) {
                 break;
             }
-            *dst = ch;
-            spaces++;
+            dst[n] = src[n];
+            space++;
+        } else if (src[n] == 0) {
+            break;
         } else {
-            if (ch == 0) {
-                break;
-            }
-            *dst = ch;
+            dst[n] = src[n];
         }
-        src++;
-        dst++;
-        k++;
+        n++;
     }
-    return k;
+    dst[n++] = 0;
+
+    return n;
 }
 
-static inline void splitLines(u16* text, u16* buf1, u16* buf2, int best)
+static inline void splitLines(u16* line1, u16* line2, u16* src, s32 words)
 {
-    u16* p = text;
-    u8 second = 0;
-    int n1 = 0;
-    int n2 = 0;
-    u32 total = GSmsgGetCharLength(text);
-    u32 idx = 0;
-    int spaces = 0;
-    for (;; p++, idx++) {
-        u16 ch = *p;
-        if (ch == 0xFFFF) {
-            continue;
-        }
-        if (ch == 0x20 || ch == 0x3000) {
-            if (spaces == best - 1) {
-                second = 1;
+    s32 space;
+    u32 len1;
+    u32 len2;
+    bool second;
+    u32 length;
+    u32 n;
+
+    space = 0;
+    len1 = 0;
+    len2 = 0;
+    second = false;
+    length = GSmsgGetCharLength(src);
+    n = 0;
+    while (true) {
+        if (src[n] != 0xFFFF) {
+            if (src[n] == 0x20 || src[n] == 0x3000) {
+                if (space == words - 1) {
+                    second = true;
+                } else if (second) {
+                    line2[len2++] = src[n];
+                } else {
+                    line1[len1++] = src[n];
+                }
+                space++;
+            } else if (src[n] == 0) {
+                if (length <= n) {
+                    break;
+                }
             } else if (second) {
-                buf2[n2++] = ch;
+                line2[len2++] = src[n];
             } else {
-                buf1[n1++] = ch;
+                line1[len1++] = src[n];
             }
-            spaces++;
-            continue;
         }
-        if (ch == 0) {
-            if (total <= idx) {
-                break;
-            }
-        } else if (second) {
-            buf2[n2++] = ch;
-        } else {
-            buf1[n1++] = ch;
-        }
+        n++;
     }
-    buf1[n1] = 0;
-    buf2[n2] = 0;
+    line1[len1] = 0;
+    line2[len2] = 0;
 }
 
 static void _menuScriptTokuseiSetumei(tagWINDOW_WORK* w, tagSPRITE_WORK* sprite, CURSOR* c, POKEMON_DATA_dd_* pd)
 {
-    u8 second;
-    int n2;
-    int n1;
-    volatile MenuItem* item = menuItemBiosGetPtr(0xAF, sprite->id);
-    PC_ABIL(u8) tid = pokemonDataBiosGetTokuseiDataId(pd, 0);
-    if (tid != 0) {
-        u32 k;
-        u16* text = (u16*)GSmsgGetGSchar(pokemonTokuseiDataBiosGetDoc(pokemonTokuseiDataBiosGetPtr(tid)));
-        u32 len = GSmsgGetCharLength(text);
-        u16* buf1 = new u16[len + 2];
-        u16* buf2 = new u16[len + 2];
-        u16* name = buf1;
-        int n = 0;
-        int best = 0;
-        u8 wrap = 0;
-        do {
-            int prev = n;
-            n++;
-            k = copyWords(text, buf1, prev);
-            buf1[k++] = 0;
-            msgctrlSetValue(0x37, (GCuptr)name);
-            u32 width = GSmsgGetRect(0x4276) >> 16;
-            if (width <= item->w) {
-                best = n;
-            }
-            u16 rf_t = item->w;
-            if (!(rf_t >= width)) {
-                wrap = 1;
-            }
-        } while (k < len);
-        if (wrap) {
-            splitLines(text, buf1, buf2, best);
-            msgctrlSetValue(0x37, (GCuptr)buf1);
-            GSmsgPrint2(w->layer, 0, 0, w->alpha | 0xFFFFFF00, 0x4276);
-            msgctrlSetValue(0x37, (GCuptr)buf2);
-            GSmsgPrint2(w->layer, 0, 0x12, w->alpha | 0xFFFFFF00, 0x4276);
-        } else {
-            msgctrlSetValue(0x37, (GCuptr)text);
-            GSmsgPrint2(w->layer, 0, 0, w->alpha | 0xFFFFFF00, 0x4276);
-        }
-        delete[] buf1;
-        delete[] buf2;
+    MenuItem* item;
+    u16* text;
+    PC_ABIL(u16) tid;
+    u32 len;
+    u16* buf1;
+    u16* buf2;
+    u32 n;
+    u32 size;
+    s32 words;
+    s32 best;
+    bool wrap;
+
+    item = menuItemBiosGetPtr(0xAF, sprite->id);
+    tid = pokemonDataBiosGetTokuseiDataId(pd, 0);
+    if (tid == 0) {
+        return;
     }
+
+    text = (u16*)GSmsgGetGSchar(pokemonTokuseiDataBiosGetDoc(pokemonTokuseiDataBiosGetPtr(tid)));
+    len = GSmsgGetCharLength(text);
+    buf1 = new u16[len + 2];
+    buf2 = new u16[len + 2];
+
+    words = 0;
+    best = 0;
+    wrap = false;
+    do {
+        n = copyWords(buf1, text, words++);
+        msgctrlSetValue(0x37, (GCuptr)buf1);
+        size = GSmsgGetRect(0x4276);
+        if ((size >> 16) <= item->w) {
+            best = words;
+        } else {
+            wrap = true;
+        }
+    } while (n < len);
+
+    if (wrap) {
+        splitLines(buf1, buf2, text, best);
+        msgctrlSetValue(0x37, (GCuptr)buf1);
+        GSmsgPrint2(w->layer, 0, 0, w->alpha | 0xFFFFFF00, 0x4276);
+        msgctrlSetValue(0x37, (GCuptr)buf2);
+        GSmsgPrint2(w->layer, 0, 0x12, w->alpha | 0xFFFFFF00, 0x4276);
+    } else {
+        msgctrlSetValue(0x37, (GCuptr)text);
+        GSmsgPrint2(w->layer, 0, 0, w->alpha | 0xFFFFFF00, 0x4276);
+    }
+
+    delete[] buf1;
+    delete[] buf2;
 }
 
 extern "C" {
@@ -1184,7 +1200,6 @@ extern "C" {
 
 void menuScriptWazaOshieHook(tagWINDOW_WORK* w, tagSPRITE_WORK* sprite)
 {
-    extern void windowDrawSprite(s16 x, s16 y, void* ctx, u16 key, u32 flags, int layer);
     CURSOR c = *(CURSOR*)&w->top;
     u16 n = _wazaOshieWazaNum(w);
     WAZAOSHIEDEF* waza = _getWaza2Pointer(c.pos + c.top);
@@ -1208,33 +1223,44 @@ void menuScriptWazaOshieHook(tagWINDOW_WORK* w, tagSPRITE_WORK* sprite)
         menuPdaSubCheckUpDownCursor(w, sprite, &c.top, n, 9, 1);
         break;
     case 0x6D5:
-        if (n != 0) {
-            MenuItem* a = menuItemBiosGetPtr(w->menuID, 0x6D5);
-            MenuItem* b = menuItemBiosGetPtr(w->menuID, sprite->id);
-            spriteSetScissor(layer, a->x - b->x, a->y - b->y, a->w, a->h);
-            s32 y = -c.top * 0x1F;
-            for (u16 i = 0; i < n; y += 0x1F, i++) {
-                if (i >= c.top - 1 && i < c.top + 10) {
-                    WAZAOSHIEDEF* p = _getWaza2Pointer(i);
-                    if (p->id != 0) {
-                        GSmsgPrint2(layer, 0, y, color, p->name);
-                        if (w->menuID == 0xE4) {
-                            msgctrlSetValue(0x50, 1000);
-                            GSmsgPrint2(layer, sprite->w - (GSmsgGetRect(0x4359) >> 16), y, color, 0x4359);
-                        } else if (p->flag) {
-                            MenuSpriteVal* v = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x241));
-                            windowDrawSprite(b->w - v->x, y + (0x12 - v->w) / 2, w, 0x241, 0, layer);
-                        }
-                    } else if (w->menuID == 0xE4) {
-                        GSmsgPrint2(layer, 0, y, color, 0x4295);
-                    } else {
-                        GSmsgPrint2(layer, 0, y, color, 0xC753);
+    {
+        MenuItem* a;
+        MenuItem* b;
+        MenuSpriteVal* v;
+        s16 y;
+        u16 i;
+        if (n == 0) {
+            break;
+        }
+        a = menuItemBiosGetPtr(w->menuID, 0x6D5);
+        b = menuItemBiosGetPtr(w->menuID, sprite->id);
+        spriteSetScissor(layer, a->x - b->x, a->y - b->y, a->w, a->h);
+        i = 0;
+        y = -c.top * 0x1F;
+        while (i < n) {
+            if (i >= c.top - 1 && i < c.top + 10) {
+                waza = _getWaza2Pointer(i);
+                if (waza->id != 0) {
+                    GSmsgPrint2(layer, 0, y, color, waza->name);
+                    if (w->menuID == 0xE4) {
+                        msgctrlSetValue(0x50, 1000);
+                        GSmsgPrint2(layer, (s16)(sprite->w - (GSmsgGetRect(0x4359) >> 16)), y, color, 0x4359);
+                    } else if (waza->flag) {
+                        v = menuSpriteBiosGetValPtr(menuSpriteBiosGetPtr(0x241));
+                        windowDrawSprite((s16)(b->w - v->x), (s16)(y + (0x12 - v->w) / 2), w, 0x241, 0, layer);
                     }
+                } else if (w->menuID == 0xE4) {
+                    GSmsgPrint2(layer, 0, y, color, 0x4295);
+                } else {
+                    GSmsgPrint2(layer, 0, y, color, 0xC753);
                 }
             }
-            spriteClearScissor(layer);
+            y += 0x1F;
+            i++;
         }
+        spriteClearScissor(layer);
         break;
+    }
     case 0x6D4:
         if (waza) {
             if (waza->id != 0) {
@@ -1248,7 +1274,7 @@ void menuScriptWazaOshieHook(tagWINDOW_WORK* w, tagSPRITE_WORK* sprite)
         if (w->menuID == 0xE4) {
             s32 tmp1 = heroBiosGetPokecoupon(savedataGetStatus(0, 2));
             msgctrlSetValue(0x50, tmp1);
-            GSmsgPrint2(layer, sprite->w - ((u32)(GSmsgGetRect(0x434E)) >> 16), 0, color, 0x434E);
+            GSmsgPrint2(layer, (s16)(sprite->w - (GSmsgGetRect(0x434E) >> 16)), 0, color, 0x434E);
         }
         break;
     case 0x6CF:

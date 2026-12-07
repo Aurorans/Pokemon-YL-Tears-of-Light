@@ -1197,7 +1197,7 @@ void menuPokemonStatusDrawStatus(tagWINDOW_WORK* win, tagSPRITE_WORK* sprite) {
         }
         break;
     case 0x21D: {
-        u16 id = zokuseiGetPokemonSpriteID(pdata, 0);
+        id = zokuseiGetPokemonSpriteID(pdata, 0);
         if (id != 0) {
             windowDrawSprite(0, 0, win, id, 0, winSpriteGetLayerID(win, sprite));
         }

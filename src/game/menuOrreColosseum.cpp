@@ -670,6 +670,20 @@ void menuOrre::Init() {
 
 static inline void _copyPokemon(void* dst, void* src) { pokemonBiosCopy(dst, src); }
 
+static inline void _initParty(menuOrre* work, void* hero) {
+    u16 i;
+    void* pk;
+
+    for (i = 0; i < 6; i++) {
+        pk = heroBiosGetPokemonPtr(hero, i);
+        pokemonInit(pk);
+    }
+    for (i = 0; i < 4; i++) {
+        pk = work->GetTemochiPokemonPtr(work->m_sel[i]);
+        pokemonBiosCopy(heroBiosGetPokemonPtr(hero, i), pk);
+    }
+}
+
 void menuOrre::Main() {
     u8 full;
     u16* cursorPtr;
@@ -810,12 +824,7 @@ void menuOrre::Main() {
             }
         } while (!done);
         hero = fightGetMenuCtrlHero();
-        for (i = 0; i < 6; i++) {
-            pokemonInit(heroBiosGetPokemonPtr(hero, i));
-        }
-        for (k = 0; k < 4; k++) {
-            _copyPokemon(heroBiosGetPokemonPtr(hero, k), GetTemochiPokemonPtr(m_sel[k]));
-        }
+        _initParty(this, hero);
         fightSetMenuCtrlHero(fightGetMenuCtrlHero());
         _fightresult = fightEncount(m_deck);
     }

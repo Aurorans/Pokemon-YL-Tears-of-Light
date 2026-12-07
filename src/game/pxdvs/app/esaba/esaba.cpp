@@ -409,7 +409,8 @@ u32 esabaGetPokemonRnd(s32 place) {
 }
 
 u16 esabaGetPokemonID(s32 place) {
-    return GSflagGet(esabadata[place].flagID);
+    u32 species = GSflagGet(esabadata[place].flagID);
+    return species;
 }
 
 void esabaSetEsaNum(s32 place, s32 n) {
@@ -524,8 +525,7 @@ static inline u8 isExPokemonPlaced(s32 n) {
     u8 found = 0;
     u16 i;
     for (i = 0; i < (u16)*esabadata_number; i++) {
-        u32 v = (u16)GSflagGet(esabadata[i].flagID);
-        if (v == esabapokemondata_EX[n].id) {
+        if (esabapokemondata_EX[n].id == esabaGetPokemonID(i)) {
             found = 1;
             break;
         }

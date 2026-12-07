@@ -264,7 +264,7 @@ static inline u16 getDarkId(Pokemon* p, FootStepCounter mode) {
             }
             return 0;
         }
-        if (darkPokemonBiosGetReliveFlag(d) || (pokemonBiosGetHp(p) != 0 && d == 0x49)) {
+        if (darkPokemonBiosGetReliveFlag(d) || pokemonBiosGetHp(p) == 0 || d == 0x49) {
             return 0;
         }
     }

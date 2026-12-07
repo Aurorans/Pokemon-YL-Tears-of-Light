@@ -673,12 +673,25 @@ u16 fightAi_GetWazaZokuseiData_ThinkWeatherBall(u16 waza, u16 weather) {
     }
     return zokusei;
 }
+#ifndef __MWERKS__
+static inline u8 aiPickTied(const u8* buf, u32 rnd, u32 n, u32 limit) {
+    u32 i;
+    if (n == 0 || n > 0x40) {
+        return 0;
+    }
+    i = buf[GC_MODS(rnd, n)];
+    return i < limit ? (u8)i : 0;
+}
+#endif
 FightOutPokemon* fightAi_SelectDefPoke(FIGHT_TRAINER* t, FightOutPokemon* self, FightOutPokemon** cand, u16 count, u16 waza, s8 mode) {
     u8 i;
     s16 best;
     s16 value;
     u8 candidates[64];
     u8 num;
+#ifndef __MWERKS__
+    num = 0;
+#endif
     u8 type = fightFloor_GetFightType(0);
     switch (wazaDB_GetRangeId(waza)) {
     case 0:
@@ -694,7 +707,11 @@ FightOutPokemon* fightAi_SelectDefPoke(FIGHT_TRAINER* t, FightOutPokemon* self, 
                 num++;
             }
         }
+#ifdef __MWERKS__
         return cand[candidates[GC_MODS(HSD_Rand(), num)]];
+#else
+        return cand[aiPickTied(candidates, HSD_Rand(), num, count)];
+#endif
     }
     return (FightOutPokemon*)fightSeqSelectDefensePokemonPtr(self, waza, type, 0, 1, 1, -1);
 }

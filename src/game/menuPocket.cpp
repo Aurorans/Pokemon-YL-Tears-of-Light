@@ -657,10 +657,9 @@ int menuPocket2Cursor(tagWINDOW_WORK* w)
     CursorPos pos;
     u16 rep = windowGetKeyRepeat();
     u16 trg = windowGetKeyTrg();
-    u32 se;
-    u8 moved;
-    moved = 0;
-    se = 0;
+    s32 cur;
+    u8 moved = 0;
+    u32 se = 0;
     int msgs[7] = { 0x3AA1, 0x3AA2, 0x3AA7, 0x3AA8, 0x3AB7, 0x3AA7, 0x3AA2 };
     if (Data.tabScroll != 0.0f || Data.listScroll != 0.0f || winSeqCheckMove(w->menuID)) {
         return 0;
@@ -670,7 +669,7 @@ int menuPocket2Cursor(tagWINDOW_WORK* w)
     pos.x = c.x;
     pos.y = c.y;
     _getNbItemSlot(w->cursor);
-    s32 cur = pos.x + pos.y;
+    cur = pos.x + pos.y;
     if (Data.exchangeFrom < 0) {
         if ((trg & 0xC0) && _IsIrekaeAble(w) && _getItemIDFromMenuPos(w->cursor, cur) != 0) {
             Data.exchangeFrom = cur;
@@ -1158,13 +1157,16 @@ int menuPocket2NumCursor(tagWINDOW_WORK* w)
 }
 
 extern "C" {
-int menuPocketInputNumber(tagWINDOW_WORK* w, int value, int max, u16 keys, int digits, u32 se, u32 unused)
+int menuPocketInputNumber(tagWINDOW_WORK* w, int value, int max, u16 repeatKeys, int digits, u32 se, u32 unused)
 {
-    int old;
+    u16 keys = repeatKeys;
     int pos = digits - w->cursor - 1;
     if (keys & 0xF) {
-        old = value;
-        int p = pow10(digits - w->cursor - 1);
+        int old = value;
+        int p = 1;
+        for (int i = 0; i < pos; i++) {
+            p *= 10;
+        }
         int d0 = value / p % 10;
         int d1 = value / (p * 10) % 10;
         int d2 = value / (p * 100) % 10;
@@ -1495,15 +1497,12 @@ namespace {
 u16 _getItemIDFromMenuPos(int tab, int pos)
 {
     u16 count;
-    u8* items;
-    int found;
-    int i;
-    items = (u8*)heroItemGetItemKindToItemAryPtr(Data.hero, TabTbl[tab].kind, &count, 0, 0, 0);
-    found = -1;
-    for (i = 0; i < count; i++, items += 4) {
+    TabEntry* entry = (TabEntry*)&TabTbl[tab];
+    u8* items = (u8*)heroItemGetItemKindToItemAryPtr(Data.hero, entry->kind, &count, 0, 0, 0);
+    int found = -1;
+    for (int i = 0; i < count; i++, items += 4) {
         if (itemCheckValid(items)) {
-            found++;
-            if (found >= pos) {
+            if (++found >= pos) {
                 return itemBiosGetItemDataId(items);
             }
         }

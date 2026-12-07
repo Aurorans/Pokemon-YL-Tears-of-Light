@@ -247,7 +247,41 @@ void battleGridHideModelsExcept(NullSequence* seq) {
     gVisibilityChanged = 1;
 }
 
+#ifndef __MWERKS__
+static ModelSequence* pc_gridPartner;
+static ModelSequence* pc_gridPartnerOwner;
+extern "C" void battleGridSetPartner(NullSequence* owner, NullSequence* partner)
+{
+    pc_gridPartnerOwner = owner != 0 ? ToModel(owner) : 0;
+    pc_gridPartner = partner != 0 ? ToModel(partner) : 0;
+}
+extern "C" NullSequence* battleGridGetPartner(void)
+{
+    return pc_gridPartner;
+}
+static void pcGridPlacePartner(f32 depthScale)
+{
+    GSvec p;
+    GSvec r;
+    if (pc_gridPartner == 0 || pc_gridPartnerOwner == 0) {
+        return;
+    }
+    pc_gridPartnerOwner->GetPosition(&p);
+    pc_gridPartnerOwner->GetRotation(&r);
+    p.z += depthScale * (pc_gridPartnerOwner->facing != 0 ? -1.0f : 1.0f);
+    pc_gridPartner->LinkTo(0);
+    pc_gridPartner->SetPosition(&p);
+    pc_gridPartner->SetRotation(&r);
+    pc_gridPartner->facing = pc_gridPartnerOwner->facing;
+    pc_gridPartner->NullSequence::SetVisibility(true);
+}
+#endif
+
 void battleGridReset(void) {
+#ifndef __MWERKS__
+    pc_gridPartner = 0;
+    pc_gridPartnerOwner = 0;
+#endif
     memset(&gBattleGrid, 0, sizeof(gBattleGrid));
     g_max_model_size = 0;
     gVisibilityChanged = 0;
@@ -395,6 +429,9 @@ void battleGridUpdate(void) {
                 g->slot->NullSequence::SetVisibility(true);
             }
         }
+#ifndef __MWERKS__
+        pcGridPlacePartner(depthScale);
+#endif
     }
 }
 

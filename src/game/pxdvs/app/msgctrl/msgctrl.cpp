@@ -110,8 +110,11 @@ s32 pokecoloGetLanguage();
 #ifndef __MWERKS__
 extern "C" int PortXD_TextIsJapanese(void);
 #define PORT_TEXT_JP() PortXD_TextIsJapanese()
+extern "C" { int (*PortXD_TextTwoDigitHours)(void) = 0; }
+#define PORT_TWO_DIGIT_HOURS() (PortXD_TextTwoDigitHours != 0 && PortXD_TextTwoDigitHours() != 0)
 #else
 #define PORT_TEXT_JP() 0
+#define PORT_TWO_DIGIT_HOURS() 0
 #endif
 void* fightTrainerKindDataBiosGetPtr(u16);
 void* fightTrainerKindDataBiosGetPrefixName(void*);
@@ -722,7 +725,7 @@ u16* msgctrlTimeH()
         top = _msgctrlMakeDigit(buff2, 0x10, hours / 100, 6);
         buff[n++] = *top;
     }
-    if (hours >= 10 || PORT_TEXT_JP()) {
+    if (hours >= 10 || PORT_TEXT_JP() || PORT_TWO_DIGIT_HOURS()) {
         hours -= hours / 100 * 100;
         top = _msgctrlMakeDigit(buff2, 0x10, hours / 10, 6);
         buff[n++] = *top;
@@ -1093,7 +1096,7 @@ u16* msgctrlTime()
         top = _msgctrlMakeDigit(buff2, 0x10, hours / 100, 0);
         buff[n++] = *top;
     }
-    if (hours >= 10 || PORT_TEXT_JP()) {
+    if (hours >= 10 || PORT_TEXT_JP() || PORT_TWO_DIGIT_HOURS()) {
         hours -= hours / 100 * 100;
         top = _msgctrlMakeDigit(buff2, 0x10, hours / 10, 0);
         buff[n++] = *top;

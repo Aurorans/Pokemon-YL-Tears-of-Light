@@ -542,7 +542,7 @@ static s32 _WsWkcActSubJoutaiMigawari(void* arg, u16 id, void* userData);
 extern "C" {
 s16 fightOutPokemon_GetMyselfDamageAtkValue(FightOutPokemon* fop);
 s16 fightOutPokemon_GetMyselfDamageSpeValue(FightOutPokemon* fop);
-void pokemonSetStatus(void* ptr, u16 pokemonDataId, u16 kind, u16 index, u32 value);
+void pokemonSetStatus(void* ptr, u16 pokemonDataId, u32 kind, u16 index, u32 value);
 void fightSeqFightOutPokemonTokuseiCheckSinkuroDef(void* unused, FightOutPokemon* p);
 s32 fightSeqFightOutPokemonTokuseiCheckWazaHitAfter(FightOutPokemon* attacker, FightOutPokemon* defender);
 void fightSeqFightOutPokemonTokuseiCheckWazaHitAfterAll(void);
@@ -603,10 +603,7 @@ void WS_WKC_ACT(void) {
                 s32 id = fightSeqCondChgActTypeToPokemonStatusId(1);
                 s8 stat = pokemonGetStatus(defender, 0, id, 0);
                 if (stat < 12) {
-#ifdef __MWERKS__
-                    void pokemonSetStatus(void*, u16, s32, u16, s8);
-#endif
-                    pokemonSetStatus(defender, 0, id, 0, stat + 1);
+                    pokemonSetStatus(defender, 0, id, 0, (s8)(stat + 1));
                     fightSeq_CallWazaSeq(WAZA_Ikari);
                     done = 1;
                 }
@@ -1004,7 +1001,7 @@ void WS_COND_CHG_WORK_SET(void) {
 }
 
 extern "C++" {
-static u8 _fightSeqFightEffectStatusUpDown(u8 effect, u8 kind);
+static u16 _fightSeqFightEffectStatusUpDown(u8 effect, u8 kind);
 }
 extern "C" {
 void fightOutPokemonLoadWazaEffect(FightOutPokemon* fop, u16 waza, u8 kind, u8 flag);
@@ -1048,7 +1045,7 @@ void fightSeqFightEffect(u8 side, u32 effect, u16 arg) {
     u8 amount = UserWork[0x1601E] & 0xF0;
     if (effect == 0x11 || (u32)(effect - 1) <= 1 || effect == 0x1A) {
         if (effect == 1) {
-            u8 id;
+            u16 id;
             if (ServerWork) {
                 if (ServerWork[3] != 0) {
                     switch (ServerWork[3]) {
@@ -1273,9 +1270,12 @@ void fightSeqFightEffect(u8 side, u32 effect, u16 arg) {
 }
 extern "C++" {
 
-static u8 _fightSeqFightEffectStatusUpDown(u8 effect, u8 kind) {
+static u16 _fightSeqFightEffectStatusUpDown(u8 effect, u8 kind) {
     u8 dir;
-    u8 result = effect;
+    u16 result;
+#ifndef __MWERKS__
+    result = effect;
+#endif
 #ifndef __MWERKS__
     if (PortXD_IsXG() && effect >= 0x20 && effect < 0x90) {
         dir = 1;
@@ -4954,7 +4954,7 @@ extern "C" {
 
 }
 
-extern "C++" { static u8 _fightSeqFightEffectStatusUpDown(u8 amount, u8 kind); }
+extern "C++" { static u16 _fightSeqFightEffectStatusUpDown(u8 amount, u8 kind); }
 extern "C" {
 u16 fightOutPokemonGetIdBuffJoutaiDataId(FightOutPokemon* fop, u16 id);
 

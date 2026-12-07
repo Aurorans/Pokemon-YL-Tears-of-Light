@@ -238,7 +238,7 @@ u16 wazaDB_GetSeqId(u16);
 u8 wazaDB_GetZokuseiDataId(u16);
 void wazaSequenceSysFreeAllWaza(void);
 s32 waza_GetZokuseiKindData(u16);
-s32 zokuseiBiosGetWazaKind(u16);
+u8 zokuseiBiosGetWazaKind(u16);
 #ifdef __MWERKS__
 extern u8 WAZA_Hensyoku[];
 extern u8 WAZA_Samehada[];

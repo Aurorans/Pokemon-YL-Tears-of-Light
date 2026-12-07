@@ -791,12 +791,26 @@ s16 fightAiCombo_GetAllWazaValueTable(AI_ALLWAZA_VALID_TBL* tbl, s16 base, FIGHT
     return fightAiCombo_GetAllWazaTableDefValue(t, foes, tbl, base, mode);
 }
 
+#ifndef __MWERKS__
+static inline u8 aiComboPickBest(const u8* best, u32 rnd, u32 n, u32 num) {
+    u32 i;
+    if (n == 0 || n > 0x40) {
+        return 0;
+    }
+    i = best[GC_MODS(rnd, n)];
+    return i < num ? (u8)i : 0;
+}
+#endif
+
 s16 fightAiCombo_GetAllWazaMaxValueTable(AI_ALLWAZA_VALID_TBL* tbls, u8 num, s16 base, FIGHT_TRAINER* t, FightOutPokemon** ary, FightOutPokemon** foes, AI_ALLWAZA_VALID_TBL* out, s8 mode) {
     u8 best[0x40];
     s16 values[0x40];
     s16 maxVal = 0;
     u8 i;
     u8 bestNum;
+#ifndef __MWERKS__
+    bestNum = 0;
+#endif
 
     for (i = 0; i < num; i++) {
         if (tbls != 0) {
@@ -814,7 +828,11 @@ s16 fightAiCombo_GetAllWazaMaxValueTable(AI_ALLWAZA_VALID_TBL* tbls, u8 num, s16
             }
             {
                 u16 r = HSD_Rand();
+#ifdef __MWERKS__
                 fightAi_CopyAllWazaValidTable(out, &tbls[best[GC_MODS(r, bestNum)]]);
+#else
+                fightAi_CopyAllWazaValidTable(out, &tbls[aiComboPickBest(best, r, bestNum, num)]);
+#endif
             }
         }
     }

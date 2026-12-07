@@ -658,6 +658,9 @@ void CMenuPokemonLeave::main(CMenuGlobalState& st)
     CAnt::waitEndOfReading();
 }
 
+#ifndef __MWERKS__
+extern "C" int (*menuPcBoxChoose)(int box, int place, Pokemon* under);
+#endif
 void CMenuPokemonLeave::loop()
 {
     state.change(1);
@@ -833,6 +836,10 @@ void CMenuPokemonLeave::loop()
                 state.change(0x12);
             } else if (cursor->isCatchPokemon()) {
                 state.change(0xF);
+#ifndef __MWERKS__
+            } else if (menuPcBoxChoose != 0) {
+                state.change(0x11);
+#endif
             } else {
                 menuPtPlaySe(0x14);
                 if (confirmWindow(0x3BDE, 0)) {
@@ -915,6 +922,8 @@ bool CMenuPokemonLeave::confirmWindow(u32 msg, s32 defaultSel)
 
 #ifndef __MWERKS__
 extern "C" { int (*menuPcBoxActionFilter)(u32 msg, int box, int place, Pokemon* under, Pokemon* held) = 0; }
+extern "C" { int (*menuPcBoxChoose)(int box, int place, Pokemon* under) = 0; }
+extern "C" { void (*menuPcBoxSlotDraw)(int box, int place, Pokemon* p, short x, short y) = 0; }
 #endif
 void CMenuPokemonLeave::actionExecByMsgID(u32 msg)
 {
@@ -1318,6 +1327,13 @@ void CMenuPokemonLeave::stateMainProc()
             }
             switch (trg) {
             case 0x10:
+#ifndef __MWERKS__
+                if (menuPcBoxChoose != 0 && (u32)pos >= 4 && !cursor->isCatchPokemon() &&
+                    cursorUnderPokemonGetPointer() != 0) {
+                    menuPtPlaySe(menuPcBoxChoose(boxIndex, pos, cursorUnderPokemonGetPointer()) != 0 ? 0x442 : 0x13);
+                    break;
+                }
+#endif
                 if ((u32)pos < 4) {
                     if (!cursor->isCatchPokemon() || gstate->mode == 2) {
                         menuPtPlaySe(0x442);
@@ -1820,6 +1836,14 @@ void CMenuPokemonLeave::drawBoxArea(int box, float offset)
             off.x = xoff;
             off.y = 0;
             ant->drawAndUpdateWithOffset(off);
+#ifndef __MWERKS__
+            if (menuPcBoxSlotDraw != 0) {
+                Pokemon* sp_ = pcBoxPokemonGetPointer(box, i);
+                if (sp_ != 0) {
+                    menuPcBoxSlotDraw(box, 10 + i, sp_, (short)(ant->pos.x + off.x), (short)(ant->pos.y + off.y));
+                }
+            }
+#endif
         }
     }
     spriteSetOffset(w->layer, 0, 0);
@@ -1841,6 +1865,14 @@ void CMenuPokemonLeave::drawTemochiArea()
                 off.x = 0;
                 off.y = temochiOffset;
                 ant->drawAndUpdateWithOffset(off);
+#ifndef __MWERKS__
+                if (menuPcBoxSlotDraw != 0) {
+                    Pokemon* tp_ = temochiPokemonGetPointer(i);
+                    if (tp_ != 0) {
+                        menuPcBoxSlotDraw(boxIndex, 4 + i, tp_, (short)(ant->pos.x + off.x), (short)(ant->pos.y + off.y));
+                    }
+                }
+#endif
             }
         }
     }

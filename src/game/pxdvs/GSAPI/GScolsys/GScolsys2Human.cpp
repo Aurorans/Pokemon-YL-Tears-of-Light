@@ -211,59 +211,64 @@ f32 GScolsys2HumanGetHumanRadius(s32 index) {
 
 extern "C" {
 void GScolsys2HumanDispColision() {
-    f32 s;
-    u8* floor = (u8*)GScolsys2GetCurFloor();
-    if (floor != NULL) {
-        GSgfxLayerSetActive(2);
-        GScameraLoadActiveCameraMatrix((GSgfxLayerID)(2));
-        GSgfxCullMode(0U);
-        GSgfxSetupRenderAndSelect((GSgfxVF*)(GSgfxVFBuildTemp(1, 4, 0, 0, 1, 5, 0, 0, 0)));
-        GSgfxBlendMode(1, 4U, 5U);
-        GSgfxPixelMode(1U, 1U, 1U);
-        GSgfxSetLineWidth(2.0f);
-        u8* event = floor + 0xA00;
-        while (event != floor + 0xDC0) {
-            u16 flags = M2C_FIELD(event, u16 *, 0x10);
-            if ((flags & 1) && !(flags & 2)) {
-                GSvec pos;
-                pos.z = 0.0f;
-                pos.y = 0.0f;
-                pos.x = 0.0f;
-                peopleGetPos(M2C_FIELD(event, s32 *, 0), M2C_FIELD(event, s32 *, 4), &pos);
-                GSgfxSetPrimitiveType(0xA0U);
-                GSgfxBeginSurface(0x12U);
-                GSgfxVertex3f(pos.x, 0.1f + pos.y, pos.z);
-                GSgfxColor4u8(0U, 0x7FU, 0x7FU, 0xC0U);
-                s32 i = 0;
-                do {
-                    f32 angle = (f32) i;
-                    angle *= 0.3926991f;
-                    s = (f32) sin((f64) angle);
-                    f32 c = (f32) cos((f64) angle);
-                    f32 r = M2C_FIELD(event, f32 *, 8);
-                    GSgfxVertex3f((r * c) + pos.x, 0.1f + pos.y, (r * s) + pos.z);
-                    GSgfxColor4u8(0U, 0x7FU, 0x7FU, 0xC0U);
-                    i += 1;
-                } while (i < 0x11);
-                GSgfxEndSurface();
-                GSgfxSetPrimitiveType(0xB0U);
-                GSgfxBeginSurface(0x11U);
-                f32 talk = M2C_FIELD(event, f32 *, 8) + peopleGetTalkDistance(M2C_FIELD(event, s32 *, 0), M2C_FIELD(event, s32 *, 4));
-                i = 0;
-                do {
-                    f32 s;
-                    f32 angle;
-                    angle = (f32) i;
-                    angle *= 0.3926991f;
-                    s = (f32) sin((f64) angle);
-                    GSgfxVertex3f((talk * (f32) cos((f64) angle)) + pos.x, 0.15f + pos.y, (talk * s) + pos.z);
-                    GSgfxColor4u8(0x7FU, 0x7FU, 0xFFU, 0xC0U);
-                    i += 1;
-                } while (i < 0x11);
-                GSgfxEndSurface();
-            }
-            event += 0x14;
+    HumanEvent* event;
+    HumanFloor* floor;
+    s32 i;
+    floor = (HumanFloor*)GScolsys2GetCurFloor();
+
+    if (floor == NULL) {
+        return;
+    }
+    GSgfxLayerSetActive(2);
+    GScameraLoadActiveCameraMatrix((GSgfxLayerID)(2));
+    GSgfxCullMode(0U);
+    GSgfxSetupRenderAndSelect((GSgfxVF*)(GSgfxVFBuildTemp(1, 4, 0, 0, 1, 5, 0, 0, 0)));
+    GSgfxBlendMode(1, 4U, 5U);
+    GSgfxPixelMode(1U, 1U, 1U);
+    GSgfxSetLineWidth(2.0f);
+    for (event = floor->events; event != &floor->events[48]; event++) {
+        GSvec pos;
+        f32 s;
+        f32 angle;
+        f32 talkAngle;
+        f32 talk;
+
+        if (!(event->flags & 1)) {
+            continue;
         }
+        if (event->flags & 2) {
+            continue;
+        }
+        pos.x = pos.y = pos.z = 0.0f;
+        peopleGetPos(event->key0, event->key1, &pos);
+        GSgfxSetPrimitiveType(0xA0U);
+        GSgfxBeginSurface(16 + 2);
+        GSgfxVertex3f(pos.x, 0.1f + pos.y, pos.z);
+        GSgfxColor4u8(0U, 0x7FU, 0x7FU, 0xC0U);
+        for (i = 0; i < 16 + 1; i++) {
+            angle = 0.3926991f * (f32)i;
+
+            s = sin(angle);
+            f32 c = cos(angle);
+            f32 r = event->radius;
+
+            GSgfxVertex3f(pos.x + r * c, 0.1f + pos.y, pos.z + r * s);
+            GSgfxColor4u8(0U, 0x7FU, 0x7FU, 0xC0U);
+        }
+        GSgfxEndSurface();
+        GSgfxSetPrimitiveType(0xB0U);
+        GSgfxBeginSurface(16 + 1);
+        talk = event->radius + peopleGetTalkDistance(event->key0, event->key1);
+        for (i = 0; i < 16 + 1; i++) {
+            talkAngle = 0.3926991f * (f32)i;
+
+            s = sin(talkAngle);
+            f32 c = cos(talkAngle);
+
+            GSgfxVertex3f(pos.x + talk * c, 0.15f + pos.y, pos.z + talk * s);
+            GSgfxColor4u8(0x7FU, 0x7FU, 0xFFU, 0xC0U);
+        }
+        GSgfxEndSurface();
     }
 }
 

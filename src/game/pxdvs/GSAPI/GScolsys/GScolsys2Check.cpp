@@ -62,24 +62,24 @@ bool GScolsy2UtilChkInTri(Vec3* p, Vec3* tri, Vec3* normal);
 }
 
 static bool getMdlEventList(GSvec* start, GSvec* end, GSvec* dir, CCD_CHECKMDL_HEAD* mdl, GSmtx* mtx, GSmtx* rot, EventTri* out) {
-    EventTri* cur = out;
-    CheckTri* tri;
+    Vec3 verts[3];
+    Vec3 normal;
+    Vec3 cp;
+    f32 t;
+    CheckTri* cursor;
     u32 i;
-    int count;
+    s32 count;
 
     count = 0;
-    i = 0;
-    tri = mdl->tris;
-
-    for (; i < mdl->numTris && count < 4; i++, tri++) {
-        Vec3 normal;
-        Vec3 verts[3];
-        Vec3 cp;
-        f32 t;
-        int j;
+    cursor = mdl->tris;
+    for (i = 0; i < (u32)mdl->numTris && count < 4; i++, cursor++) {
+        CheckTri* tri = cursor;
+        s32 j;
+        s32 k;
+        bool hit;
 
         for (j = 0; j < count; j++) {
-            if (tri->id == out[j].id) {
+            if (out[j].id == tri->id) {
                 break;
             }
         }
@@ -90,11 +90,10 @@ static bool getMdlEventList(GSvec* start, GSvec* end, GSvec* dir, CCD_CHECKMDL_H
         if (PSVECDotProduct(&normal, dir) >= 0.0f) {
             continue;
         }
-        for (j = 0; j < 3; j++) {
-            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[j]), &verts[j]);
+        for (k = 0; k < 3; k++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[k]), &verts[k]);
         }
-        bool hit;
-        if (!GScolsys2UtilGetCpPlaneLine(&cp, &t, &normal, verts, start, end)) {
+        if (!GScolsys2UtilGetCpPlaneLine(&cp, &t, &normal, &verts[0], start, end)) {
             hit = false;
         } else if (t < 0.0f || t > 1.0f) {
             hit = false;
@@ -103,16 +102,14 @@ static bool getMdlEventList(GSvec* start, GSvec* end, GSvec* dir, CCD_CHECKMDL_H
         } else {
             hit = true;
         }
-        if (hit) {
-            u16 id = tri->id;
-            count++;
-            cur->v[0].x = verts[0].x; cur->v[0].y = verts[0].y; cur->v[0].z = verts[0].z;
-            cur->v[1].x = verts[1].x; cur->v[1].y = verts[1].y; cur->v[1].z = verts[1].z;
-            cur->v[2].x = verts[2].x; cur->v[2].y = verts[2].y; cur->v[2].z = verts[2].z;
-            cur->normal.x = normal.x; cur->normal.y = normal.y; cur->normal.z = normal.z;
-            cur->id = id;
-            cur++;
+        if (!hit) {
+            continue;
         }
+        u16 id = tri->id;
+        for (s32 p = 0; p < 3; p++) static_cast<Vec3&>(out[count].v[p]) = verts[p];
+        static_cast<Vec3&>(out[count].normal) = normal;
+        out[count].id = id;
+        count++;
     }
     return count != 0;
 }

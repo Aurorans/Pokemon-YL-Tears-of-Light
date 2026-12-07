@@ -34,17 +34,21 @@ void loadCamera(HSD_Archive* archive, u32 arg1, u32 arg2) {
     }
 }
 
-void loadModel(HSD_Archive* archive, u32 arg1, u32 index, u32 arg2) {
-    if (archive != NULL) {
-        SceneData* scene = (SceneData*)HSD_ArchiveGetPublicAddress(archive, "scene_data");
-        if (scene != NULL) {
-            void* boundBox = index == 0 ? HSD_ArchiveGetPublicAddress(archive, "bound_box") : NULL;
-            for (u32 i = 0; scene->models[i] != NULL; i++) {
-                if (i == index) {
-                    GSresRegisterResource(GSmodelLoad(scene->models[i], boundBox), arg1, arg2, _unloadModel);
-                    return;
-                }
-            }
+void loadModel(void* archiveData, u32 arg1, u32 index, u32 arg2) {
+    HSD_Archive* archive = (HSD_Archive*)archiveData;
+    if (archive == NULL) {
+        return;
+    }
+    SceneData* scene = (SceneData*)HSD_ArchiveGetPublicAddress(archive, "scene_data");
+    if (scene == NULL) {
+        return;
+    }
+    void* boundBox = index == 0 ? HSD_ArchiveGetPublicAddress(archive, "bound_box") : NULL;
+    for (u32 i = 0; scene->models[i] != NULL; i++) {
+        if (i == index) {
+            void* model = GSmodelLoad(scene->models[i], boundBox);
+            GSresRegisterResource(model, arg1, arg2, _unloadModel);
+            break;
         }
     }
 }

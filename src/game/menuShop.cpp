@@ -256,6 +256,30 @@ static u16 selectItem(int shop, u8 mode, u8 flags, SHOP_MENU_ARG* arg);
 static void setDefMenuItem(void);
 static int getExchangeMax(u16 id, u8 kind);
 static int getBuyMax(u16 id);
+#ifndef __MWERKS__
+struct MenuShopPortGoods {
+    const u16* items;
+    int (*price)(u16 id);
+    int (*balance)(void);
+    void (*pay)(int amount);
+    u32 (*doc)(u16 id);
+    u32 moneyMsg;
+    const u32* clerkMsgs;
+    u32 titleMsg;
+};
+extern "C" { MenuShopPortGoods* menuShopPortGoods = 0; }
+static void portShopPay(int amount)
+{
+    if (menuShopPortGoods != 0 && menuShopPortGoods->pay != 0) {
+        menuShopPortGoods->pay(amount);
+    } else {
+        heroDecPokedoru(0, amount);
+    }
+}
+#define SHOP_PAY(amount) portShopPay(amount)
+#else
+#define SHOP_PAY(amount) heroDecPokedoru(0, amount)
+#endif
 static void couponExplanationMain(int shop, u8 kind);
 static void couponListMain(int shop, u8 kind);
 static void couponExchangeMain(int shop, u8 kind);
@@ -401,6 +425,13 @@ static void shopProc(int shop, u8 kind) {
 }
 static int selectDealMode(void) {
     static s32 msgIDTbl[3] = {0x3AB3, 0x3AB4, 0x3AB5};
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0) {
+        static s32 portTbl[2] = {0x3AB3, 0x3AB5};
+        int pr = menuSubOpenSelect(0, portTbl, 2, 0x46, 0x3C, 0);
+        return pr == 0 ? 0 : 2;
+    }
+#endif
     int r = menuSubOpenSelect(0, msgIDTbl, 3, 0x46, 0x3C, 0);
     if (r == -1 || r == 2) {
         return 2;
@@ -464,7 +495,7 @@ static void shopBuyMain(int shop, u8 kind) {
             continue;
         }
         GSsndPlay(0x1A, 0, 0);
-        heroDecPokedoru(0, total);
+        SHOP_PAY(total);
         addItem(item, num);
         _setBattleDiskSellOut(arg.index);
         openMsgWin(shop, (MENU_SHOP_MSG_CODE)4, -1);
@@ -500,7 +531,7 @@ static void vendingMachineProc(int shop, u8 kind) {
             break;
         }
         GSsndPlay(0x1A, 0, 0);
-        heroDecPokedoru(0, price);
+        SHOP_PAY(price);
         addItem(item, 1);
         openMsgWin(shop, (MENU_SHOP_MSG_CODE)4, 0x2D, item, -1);
     }
@@ -927,6 +958,14 @@ int menuShopDrawListText(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
                 if (_getIsBattleDiskSellOut(row)) {
                     GSmsgPrint2(w->layer, priceX, y, -1, 0xC5EB);
                 } else {
+#ifndef __MWERKS__
+                    if (menuShopPortGoods != 0 && menuShopPortGoods->moneyMsg != 0) {
+                        u32 pm_ = menuShopPortGoods->moneyMsg;
+                        msgctrlSetValue(0x50, getItemPrice(id));
+                        GSmsgPrint2(w->layer, sp->w - ((u32)GSmsgGetRect(pm_) >> 16), y, -1, pm_);
+                        continue;
+                    }
+#endif
                     GSmsgPrint2(w->layer, priceX, y, -1, 0x42AF);
                     s32 tmp1 = getItemPrice(id);
                     msgctrlSetValue(0x50, tmp1);
@@ -1049,6 +1088,13 @@ int menuShopDrawMoneyText(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
         int point = getCouponPoint(arg->mode);
         msgctrlSetValue(0x50, point);
     }
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0 && menuShopPortGoods->moneyMsg != 0) {
+        u32 m_ = menuShopPortGoods->moneyMsg;
+        GSmsgPrint2(w->layer, sp->w - (s16)((u32)GSmsgGetRect(m_) >> 16), 0, -1, m_);
+        return 0;
+    }
+#endif
     GSmsgPrint2(w->layer, sp->w - (s16)((u32)GSmsgGetRect(0x434E) >> 16), 0, -1, 0x434E);
     return 0;
 }
@@ -1063,6 +1109,11 @@ int menuShopDrawPointEmblem(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
 extern "C" {
 int menuShopDrawTitleText(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
     int msg = shopmode[shopData[ShopWork.shop].mode];
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0 && menuShopPortGoods->titleMsg != 0) {
+        msg = (int)menuShopPortGoods->titleMsg;
+    }
+#endif
     int x = sp->w - (s16)((u32)GSmsgGetRect(msg) >> 16);
     GSmsgPrint2(w->layer, x / 2, 0, -1, msg);
     return 0;
@@ -1081,6 +1132,14 @@ static u32 getItemNameMsg(u16 id) {
     return itemDataBiosGetName(itemDataBiosGetPtr(id));
 }
 static u32 getItemExplanationMsg(u16 id) {
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0 && menuShopPortGoods->doc != 0) {
+        u32 d_ = menuShopPortGoods->doc(id);
+        if (d_ != 0) {
+            return d_;
+        }
+    }
+#endif
     return itemDataBiosGetDoc(itemDataBiosGetPtr(id));
 }
 static void setExplanationMsgID(u32 id) {
@@ -1104,6 +1163,11 @@ static int getNbHaveItem(u16 id) {
     return total;
 }
 static int getItemPrice(u16 id) {
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0 && menuShopPortGoods->price != 0) {
+        return menuShopPortGoods->price(id);
+    }
+#endif
     u16 price = itemDataBiosGetPrice(itemDataBiosGetPtr(id));
     return price;
 }
@@ -1112,6 +1176,11 @@ static int getItemCouponPoint(u16 id) {
     return point;
 }
 static int getMoney(void) {
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0 && menuShopPortGoods->balance != 0) {
+        return menuShopPortGoods->balance();
+    }
+#endif
     return heroGetStatus(0, 0xC, 0);
 }
 static int getCouponPoint(u8 kind) {
@@ -1224,6 +1293,11 @@ int menuShopNumDrawPriceText(tagWINDOW_WORK* w, tagSPRITE_WORK* sp) {
         msg = 0x4359;
     } else {
         msg = 0x434F;
+#ifndef __MWERKS__
+        if (menuShopPortGoods != 0 && menuShopPortGoods->moneyMsg != 0) {
+            msg = menuShopPortGoods->moneyMsg;
+        }
+#endif
     }
     GSmsgPrint2(w->layer, sp->w - ((u32)GSmsgGetRect(msg) >> 16), 0, -1, msg);
     return 0;
@@ -1326,6 +1400,12 @@ static u32 getMsgID(u8* se, int shop, MENU_SHOP_MSG_CODE code, int arg, va_list 
         v = va_arg(args, int);
 #endif
     }
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0 && menuShopPortGoods->clerkMsgs != 0 && (u32)code < 14 &&
+        menuShopPortGoods->clerkMsgs[code] != 0) {
+        return menuShopPortGoods->clerkMsgs[code];
+    }
+#endif
     return _msgIdWazaMachineChange(item, *(u32*)((u8*)msgs + off));
 }
 static u32 getCouponMsgID(u8* se, int shop, MENU_COUPON_MSG_CODE code, int arg, va_list args) {
@@ -1360,6 +1440,17 @@ static u32 getCouponMsgID(u8* se, int shop, MENU_COUPON_MSG_CODE code, int arg, 
 }
 static u16* getGoodsList(int shop, int* count) {
     int n = 0;
+#ifndef __MWERKS__
+    if (menuShopPortGoods != 0 && menuShopPortGoods->items != 0) {
+        const u16* q = menuShopPortGoods->items;
+        while (*q != 0) {
+            q++;
+            n++;
+        }
+        *count = n;
+        return (u16*)menuShopPortGoods->items;
+    }
+#endif
     u16* start = shopGoods + shopData[shop].goodsIdx;
     u16* p = start;
     while (*p != 0) {

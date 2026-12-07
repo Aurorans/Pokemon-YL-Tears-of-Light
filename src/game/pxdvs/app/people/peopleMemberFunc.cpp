@@ -167,7 +167,15 @@ bool tagPeopleWork::isWalkStartMotion() const {
     return false;
 }
 
+#ifndef __MWERKS__
+extern "C" { int (*PortXD_PeopleAlwaysBlend)(u32 infoID, const void* peopleWork) = 0; }
+#endif
 bool tagPeopleWork::isAlwayBlendChara() const {
+#ifndef __MWERKS__
+    if (PortXD_PeopleAlwaysBlend != 0 && PortXD_PeopleAlwaysBlend(infoID, this) != 0) {
+        return true;
+    }
+#endif
     u32 id = infoID;
     if (id == 0x16C90400 || id == 0x169E0400 || id == 0x169F0400 || id == 0x16A00400 || id == 0x20250400 ||
         id == 0x1EE20400 || id == 0x16C70400 || id == 0x195B0400 || id == 0x1A7C0400 || id == 0x19540400) {

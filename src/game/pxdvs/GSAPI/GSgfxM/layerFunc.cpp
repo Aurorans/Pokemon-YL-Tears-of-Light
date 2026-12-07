@@ -155,7 +155,7 @@ struct GXVtxDescList {
 
 extern "C" {
 asm void DCStoreRange(register void* addr, register u32 nBytes);
-s32 GSgfx_GCWriteIndTexMtx(GSgfxIndTexMtxID, f32 (*)[3], PCARG(s8, s32));
+s32 GSgfx_GCWriteIndTexMtx(s32, f32 (*)[3], PCARG(s8, s32));
 void GXDrawCube(void);
 void GXDrawCylinder(u8 numEdges);
 void GXDrawDodeca(void);
@@ -200,19 +200,20 @@ struct GSgfxPassFifo {
 
 void GSgfxLayer::tunitIndTexMtx(GSgfxIndTexMtxID id, float (*mtx)[3], signed char scale) {
     s32 cur;
-    s32 other;
+    s32 mtxId;
 
     SetupFifo();
-    GSgfx_GCWriteIndTexMtx(id, mtx, scale);
+    mtxId = (s32)id;
+    GSgfx_GCWriteIndTexMtx(mtxId, mtx, scale);
     cur = LAYER_F(this, s32*, 0x1994, curPass);
-    other = cur == 0;
+    s32 other = cur == 0;
     if (LAYER_PASS_DATA(this, other) != 0) {
         if (cur != other) {
             LAYER_F(this, s32*, 0x1994, curPass) = other;
             LAYER_F(this, u8**, 0x1990, curFifo) = LAYER_CUR_PASS(this);
         }
         SetupFifo();
-        GSgfx_GCWriteIndTexMtx(id, mtx, scale);
+        GSgfx_GCWriteIndTexMtx(mtxId, mtx, scale);
         if (LAYER_F(this, s32*, 0x1994, curPass) != cur) {
             LAYER_F(this, s32*, 0x1994, curPass) = cur;
             LAYER_F(this, u8**, 0x1990, curFifo) = LAYER_CUR_PASS(this);

@@ -1518,7 +1518,7 @@ void menuCB_Tunaide01_3_Disp(void *p0, void *p1) {
     s16 temp_r0;
     s32 temp_r3;
     s32 temp_r3_2;
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0x2A3:
         if ((s32) M2C_FIELD(&_CB, s32 *, 0xB114) == 0) {
@@ -1602,25 +1602,25 @@ void menuCB_Tunaide01_3_Disp(void *p0, void *p1) {
     case 0x2D9:
         if ((s32) M2C_FIELD(&_CB, s32 *, 0xB114) != 0) {
             s32 tmp3 = M2C_FIELD(&field_anime, s16 *, 6);
-            windowDrawSprite3(M2C_FIELD(&field_anime, s16 *, 0), M2C_FIELD(&field_anime, s16 *, 2), M2C_FIELD(&field_anime, s16 *, 4), tmp3, M2C_FIELD(&field_anime, s32 *, 8), p0, M2C_FIELD(&field_anime, u16 *, 0xC), M2C_FIELD(&field_anime, s16 *, 0xE), M2C_FIELD(&field_anime, s16 *, 0x10), M2C_FIELD(&field_anime, s16 *, 0x4), M2C_FIELD(&field_anime, s16 *, 0x6), M2C_FIELD(&field_anime, s32 *, 0x14), M2C_FIELD(p0, s32 *, 0x1C));
+            windowDrawSprite3(M2C_FIELD(&field_anime, s16 *, 0), M2C_FIELD(&field_anime, s16 *, 2), M2C_FIELD(&field_anime, s16 *, 4), tmp3, M2C_FIELD(&field_anime, s32 *, 8), p0, M2C_FIELD(&field_anime, u16 *, 0xC), M2C_FIELD(&field_anime, s16 *, 0xE), M2C_FIELD(&field_anime, s16 *, 0x10), M2C_FIELD(&field_anime, s16 *, 0x4), M2C_FIELD(&field_anime, s16 *, 0x6), M2C_FIELD(&field_anime, s32 *, 0x14), (*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
             return;
         }
         break;
     case 0x2D8:
         if ((s32) M2C_FIELD(&_CB, s32 *, 0xB114) != 0) {
-            windowDrawSprite3(M2C_FIELD(&field_anime, s16 *, 0x18), M2C_FIELD(&field_anime, s16 *, 0x1A), M2C_FIELD(&field_anime, s16 *, 0x1C), M2C_FIELD(&field_anime, s16 *, 0x1E), M2C_FIELD(&field_anime, s32 *, 0x20), p0, M2C_FIELD(&field_anime, u16 *, 0x24), M2C_FIELD(&field_anime, s16 *, 0x26), M2C_FIELD(&field_anime, s16 *, 0x28), M2C_FIELD(&field_anime, s16 *, 0x1c), M2C_FIELD(&field_anime, s16 *, 0x1e), M2C_FIELD(&field_anime, s32 *, 0x2c), M2C_FIELD(p0, s32 *, 0x1C));
+            windowDrawSprite3(M2C_FIELD(&field_anime, s16 *, 0x18), M2C_FIELD(&field_anime, s16 *, 0x1A), M2C_FIELD(&field_anime, s16 *, 0x1C), M2C_FIELD(&field_anime, s16 *, 0x1E), M2C_FIELD(&field_anime, s32 *, 0x20), p0, M2C_FIELD(&field_anime, u16 *, 0x24), M2C_FIELD(&field_anime, s16 *, 0x26), M2C_FIELD(&field_anime, s16 *, 0x28), M2C_FIELD(&field_anime, s16 *, 0x1c), M2C_FIELD(&field_anime, s16 *, 0x1e), M2C_FIELD(&field_anime, s32 *, 0x2c), (*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
             return;
         }
         break;
     case 0x2A1:
         if ((s32) M2C_FIELD(&_CB, s32 *, 0xB10C) != 1) {
-            M2C_FIELD(p1, s8 *, 0x67) = 0x7F;
+            (*(s8*)&((tagSPRITE_WORK*)(p1))->a) = 0x7F;
         }
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), M2C_FIELD(&_CB, s32 *, 0xAFFC) != 6);
         return;
     case 0x2A2:
         if ((s32) M2C_FIELD(&_CB, s32 *, 0xB10C) != 1) {
-            M2C_FIELD(p1, s8 *, 0x67) = 0x7F;
+            (*(s8*)&((tagSPRITE_WORK*)(p1))->a) = 0x7F;
         }
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xAFFC) != 0));
         return;
@@ -1858,14 +1858,14 @@ void menuCB_Tunaide02_Disp(GCsptr p0, void *p1) {
     bool var_r30_4;
     bool var_r4;
     bool var_r4_2;
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0xC6:
         if ((s32) tunaide02_last_kakunin_flag == 0) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C9;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C9;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x43CA;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43CA;
         return;
     case 0x2DA:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(tunaide02_last_kakunin_flag == 1));
@@ -1920,36 +1920,36 @@ void menuCB_Tunaide02_Disp(GCsptr p0, void *p1) {
         return;
     case 0xB2:
         if ((s32) tunaide02_last_kakunin_flag == 1) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C8;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C8;
             return;
         }
         if ((toolbattle_trainerFace(0) == 0) || ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2)) {
             if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 1) != 0) {
-                M2C_FIELD(p1, s32 *, 0x4C) = 0;
+                (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
                 return;
             }
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C6;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C6;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         return;
     case 0xB6:
         if ((s32) tunaide02_last_kakunin_flag == 1) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C7;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C7;
             return;
         }
         if ((toolbattle_trainerFace(0) == 0) || ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2)) {
             if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 1) != 0) {
-                M2C_FIELD(p1, s32 *, 0x4C) = 0;
+                (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
                 return;
             }
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C5;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C5;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         break;
     case 0xC2:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x440A;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x440A;
         return;
     case 0xAE:
         var_r30_3 = 0;
@@ -2005,28 +2005,28 @@ void menuCB_Tunaide02_Disp(GCsptr p0, void *p1) {
         return;
     case 0xB3:
         if ((s32) tunaide02_last_kakunin_flag == 2) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C8;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C8;
             return;
         }
         if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 2) != 0) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x43C6;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C6;
         return;
     case 0xB7:
         if ((s32) tunaide02_last_kakunin_flag == 2) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C7;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C7;
             return;
         }
         if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 2) != 0) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x43C5;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C5;
         return;
     case 0xC3:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x440B;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x440B;
         break;
     case 0xAF:
         if ((toolbattle_trainerFace(0) == 0) || ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2)) {
@@ -2084,31 +2084,31 @@ void menuCB_Tunaide02_Disp(GCsptr p0, void *p1) {
     case 0xB4:
         if (((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) || (toolbattle_trainerFace(0) != 0)) {
             if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 4) != 0) {
-                M2C_FIELD(p1, s32 *, 0x4C) = 0;
+                (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
                 return;
             }
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C6;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C6;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         return;
     case 0xB8:
         if (((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) || (toolbattle_trainerFace(0) != 0)) {
             if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 4) != 0) {
-                M2C_FIELD(p1, s32 *, 0x4C) = 0;
+                (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
                 return;
             }
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C5;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C5;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         return;
     case 0xC4:
         if (((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) || (toolbattle_trainerFace(0) != 0)) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x440C;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x440C;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         break;
     case 0xB0:
         if ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) {
@@ -2176,31 +2176,31 @@ void menuCB_Tunaide02_Disp(GCsptr p0, void *p1) {
     case 0xB5:
         if ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) {
             if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 8) != 0) {
-                M2C_FIELD(p1, s32 *, 0x4C) = 0;
+                (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
                 return;
             }
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C6;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C6;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         return;
     case 0xB9:
         if ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) {
             if ((s32) (M2C_FIELD(&_CB, s32 *, 0xB0D4) & 8) != 0) {
-                M2C_FIELD(p1, s32 *, 0x4C) = 0;
+                (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
                 return;
             }
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x43C5;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C5;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         return;
     case 0xC5:
         if ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0x440D;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x440D;
             return;
         }
-        M2C_FIELD(p1, s32 *, 0x4C) = 0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
         return;
     case 0xA1:
         if ((s32) M2C_FIELD(&_CB, s32 *, 8) == 2) {
@@ -2433,7 +2433,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     bool var_r5_5;
     bool var_r5_6;
     bool var_r5_7;
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0x5:
         menuCBPokemon_ErrorDispSet(p1, 0);
@@ -2449,7 +2449,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     case 0x14:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xB008) == 0));
         var_r5 = 0;
-        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 0) && ((u8) M2C_FIELD(p0, u8 *, 0xA4) == 0)) {
+        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 0) && ((u8) (*(u8*)&((tagWINDOW_WORK*)(p0))->done) == 0)) {
             var_r5 = 1;
         }
         menuCB_Cursol_Disp_AlphaSet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (bool)(var_r5));
@@ -2484,7 +2484,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     case 0x17:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xB008) == 1));
         var_r5_2 = 0;
-        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 1) && ((u8) M2C_FIELD(p0, u8 *, 0xA4) == 0)) {
+        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 1) && ((u8) (*(u8*)&((tagWINDOW_WORK*)(p0))->done) == 0)) {
             var_r5_2 = 1;
         }
         menuCB_Cursol_Disp_AlphaSet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (bool)(var_r5_2));
@@ -2521,7 +2521,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     case 0x1A:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xB008) == 2));
         var_r5_3 = 0;
-        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 2) && ((u8) M2C_FIELD(p0, u8 *, 0xA4) == 0)) {
+        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 2) && ((u8) (*(u8*)&((tagWINDOW_WORK*)(p0))->done) == 0)) {
             var_r5_3 = 1;
         }
         menuCB_Cursol_Disp_AlphaSet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (bool)(var_r5_3));
@@ -2560,7 +2560,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     case 0x1D:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xB008) == 3));
         var_r5_4 = 0;
-        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 3) && ((u8) M2C_FIELD(p0, u8 *, 0xA4) == 0)) {
+        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 3) && ((u8) (*(u8*)&((tagWINDOW_WORK*)(p0))->done) == 0)) {
             var_r5_4 = 1;
         }
         menuCB_Cursol_Disp_AlphaSet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (bool)(var_r5_4));
@@ -2601,7 +2601,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     case 0x20:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xB008) == 4));
         var_r5_5 = 0;
-        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 4) && ((u8) M2C_FIELD(p0, u8 *, 0xA4) == 0)) {
+        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 4) && ((u8) (*(u8*)&((tagWINDOW_WORK*)(p0))->done) == 0)) {
             var_r5_5 = 1;
         }
         menuCB_Cursol_Disp_AlphaSet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (bool)(var_r5_5));
@@ -2644,7 +2644,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     case 0x23:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xB008) == 5));
         var_r5_6 = 0;
-        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 5) && ((u8) M2C_FIELD(p0, u8 *, 0xA4) == 0)) {
+        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 5) && ((u8) (*(u8*)&((tagWINDOW_WORK*)(p0))->done) == 0)) {
             var_r5_6 = 1;
         }
         menuCB_Cursol_Disp_AlphaSet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (bool)(var_r5_6));
@@ -2664,14 +2664,14 @@ void menuCB_error00_Disp(void *p0, void *p1) {
     case 0x11:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(M2C_FIELD(&_CB, s32 *, 0xB008) == 6));
         var_r5_7 = 0;
-        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 6) && ((u8) M2C_FIELD(p0, u8 *, 0xA4) == 0)) {
+        if (((s32) M2C_FIELD(&_CB, s32 *, 0xB008) == 6) && ((u8) (*(u8*)&((tagWINDOW_WORK*)(p0))->done) == 0)) {
             var_r5_7 = 1;
         }
         menuCB_Cursol_Disp_AlphaSet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (bool)(var_r5_7));
         break;
     case 0x25:
         if (windowSearchID(0xA7) != NULL) {
-            M2C_FIELD(p1, s32 *, 0x4C) = 0;
+            (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0;
             return;
         }
         fn_80080390((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (s32)(0x43C2));
@@ -2680,7 +2680,7 @@ void menuCB_error00_Disp(void *p0, void *p1) {
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(windowSearchID(0xA7) == NULL));
         return;
     case 0x37:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x43C1;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43C1;
         return;
     }
 }
@@ -3885,7 +3885,7 @@ void menuCB_tunaideGCEntry_Disp(void *p0, void *p1, s32 p2, s32 n) {
         n = hall->getStage(temp_r28)->getDancerQuantity() + 2;
         break;
     }
-    temp_r3 = M2C_FIELD(p1, s16 *, 6);
+    temp_r3 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r3) {
     case 0x21F:
         menuCB_SpriteDispCheckONorOFF((tagSPRITE_WORK *)((CBSprite*)((CBSprite *) p1)), (bool)(temp_r31 == 0x24));
@@ -4992,7 +4992,7 @@ extern "C" {
 void menuCB_tunaideGCEntry00_Disp(GCsptr p0, void *p1) {
     s16 temp_r5;
 
-    temp_r5 = M2C_FIELD(p1, s16 *, 6);
+    temp_r5 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r5) {
     case 0x54E:
         menuCB2DPokemonDisp((u8 *) p0, p1, 7, 0);
@@ -5323,10 +5323,10 @@ void menuCB_tunaideGCEntry02_Disp(void *p0, void *p1) {
     s32 temp_r29;
 
     temp_r29 = M2C_FIELD(&_CB, s32 *, 0xB0E8);
-    spriteSetOffset(M2C_FIELD(p0, s32 *, 0x1C), 0, 0);
-    spriteSetEnv(M2C_FIELD(p0, s32 *, 0x1C));
-    spriteSetScissor(M2C_FIELD(p0, s32 *, 0x1C), 0x12, 0x51, 0x180, 0x140);
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    spriteSetOffset((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0, 0);
+    spriteSetEnv((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
+    spriteSetScissor((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0x12, 0x51, 0x180, 0x140);
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0x199:
     case 0x19A:
@@ -5477,10 +5477,10 @@ extern "C" {
 void menuCB_tunaideGCEntry03_Disp(void *p0, void *p1) {
     s16 temp_r0;
 
-    spriteSetOffset(M2C_FIELD(p0, s32 *, 0x1C), 0, 0);
-    spriteSetScissor(M2C_FIELD(p0, s32 *, 0x1C), 0x12, 0x51, 0x180, 0x140);
-    spriteSetEnv(M2C_FIELD(p0, s32 *, 0x1C));
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    spriteSetOffset((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0, 0);
+    spriteSetScissor((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0x12, 0x51, 0x180, 0x140);
+    spriteSetEnv((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0x1C3:
         menuCB2DPokemonDisp(p0, p1, 4, 0);
@@ -5531,10 +5531,10 @@ void menuCB_tunaideGCEntry04_Disp(void *p0, void *p1) {
 
     temp_r28 = M2C_FIELD(&_CB, s32 *, 0xB0EC);
     temp_r29 = CReliveHall::getPointer()->getStage(temp_r28)->getDancerQuantity();
-    spriteSetOffset(M2C_FIELD(p0, s32 *, 0x1C), 0, 0);
-    spriteSetEnv(M2C_FIELD(p0, s32 *, 0x1C));
-    spriteSetScissor(M2C_FIELD(p0, s32 *, 0x1C), 0x12, 0x51, 0x180, 0x140);
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    spriteSetOffset((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0, 0);
+    spriteSetEnv((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
+    spriteSetScissor((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0x12, 0x51, 0x180, 0x140);
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0x1CC:
         menuCB2DPokemonDisp(p0, p1, 6, ((temp_r28 * 0x10000) & 0xFFFF0000) | 4);
@@ -6298,7 +6298,7 @@ void menuTool_Rule00_Ctrl(void * p0) {
     s32 var_ctr_2;
 
     menuCB_DispEffect((tagWINDOW_WORK*)p0);
-    menuSetStatus(M2C_FIELD(p0, s32 *, 4), 0x10);
+    menuSetStatus((*(s32*)&((tagWINDOW_WORK*)(p0))->seq), 0x10);
     if (pauseIsPause() == 0) {
         menuCB_AlphaGet((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)));
         M2C_FIELD(&_CB, s32 *, 0xB120) = (s32) (M2C_FIELD(&_CB, s32 *, 0xB120) + 1);
@@ -7352,23 +7352,23 @@ void menuCB_Rule01_Disp(GCsptr p0, void *p1) {
     bool var_r4_7;
     bool var_r4_8;
     bool var_r4_9;
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0x690:
     case 0x691:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x4396;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x4396;
         break;
     case 0x310:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x4413;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x4413;
         return;
     case 0x313:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x43DF;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43DF;
         return;
     case 0x314:
         menuCBMessageCenterDisp((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (s32)(0x43DD));
         return;
     case 0x317:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x43E0;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x43E0;
         return;
     case 0x3B7:
         menuCBMessageCenterDisp((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (s32)(0x43DD));
@@ -7392,7 +7392,7 @@ void menuCB_Rule01_Disp(GCsptr p0, void *p1) {
         menuCBMessageCenterDisp((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (s32)(0x441B));
         return;
     case 0x3BE:
-        M2C_FIELD(p1, s32 *, 0x4C) = 0x441A;
+        (*(s32*)&((tagSPRITE_WORK*)(p1))->msg) = 0x441A;
         return;
     case 0x307:
         menuCBRuleNumberDisp(p0, p1, 0);
@@ -7707,7 +7707,7 @@ void menuCB_Rule02_Disp(GCsptr p0, void *p1) {
     s16 temp_r0;
     u8 temp_r5;
     u8 temp_r5_2;
-    temp_r0 = M2C_FIELD(p1, s16 *, 6);
+    temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r0) {
     case 0x330:
         menuCBMessageYCenterDisp((tagWINDOW_WORK *)((CBWin*)((CBWin *) p0)), (tagSPRITE_WORK *)((CBItem*)((CBItem *) p1)), (s32)(0x43D0));
@@ -8341,16 +8341,16 @@ void menuCB_tunaideGCEntry02_Disp_1(void * p0, void * p1) {
     s16 temp_r3;
     s32 idx;
 
-    spriteSetOffset(M2C_FIELD(p0, s32 *, 0x1C), 0, 0);
-    spriteSetEnv(M2C_FIELD(p0, s32 *, 0x1C));
-    spriteSetScissor(M2C_FIELD(p0, s32 *, 0x1C), 0x12, 0x51, 0x180, 0x140);
+    spriteSetOffset((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0, 0);
+    spriteSetEnv((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
+    spriteSetScissor((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0x12, 0x51, 0x180, 0x140);
     if ((s32) M2C_FIELD(&_CB, s32 *, 0xB150) == 0) {
         return;
     }
     if ((s32) M2C_FIELD(&_CB, s32 *, 0xB15C) != 1) {
         return;
     }
-    temp_r3 = M2C_FIELD(p1, s16 *, 6);
+    temp_r3 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     idx = M2C_FIELD(&_CB, s32 *, 0xB160);
     switch (temp_r3) {
     case 0x5A3:
@@ -8484,11 +8484,11 @@ block_35:
 void menuCB_tunaideGCEntry03_Disp_1(void *p0, void *p1) {
     s16 temp_r0;
 
-    spriteSetOffset(M2C_FIELD(p0, s32 *, 0x1C), 0, 0);
-    spriteSetEnv(M2C_FIELD(p0, s32 *, 0x1C));
-    spriteSetScissor(M2C_FIELD(p0, s32 *, 0x1C), 0x12, 0x51, 0x180, 0x140);
+    spriteSetOffset((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0, 0);
+    spriteSetEnv((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
+    spriteSetScissor((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0x12, 0x51, 0x180, 0x140);
     if (((s32) M2C_FIELD(&_CB, s32 *, 0xB150) != 0) && ((s32) M2C_FIELD(&_CB, s32 *, 0xB15C) == 0)) {
-        temp_r0 = M2C_FIELD(p1, s16 *, 6);
+        temp_r0 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
         switch (temp_r0) {
         case 0x59D:
             menuCB2DPokemonDisp2(p0, p1, 4, 0);
@@ -8518,9 +8518,9 @@ void menuCB_tunaideGCEntry04_Disp_1(void *p0, void *p1) {
     s32 temp_r29;
     s32 temp_r3;
 
-    spriteSetOffset(M2C_FIELD(p0, s32 *, 0x1C), 0, 0);
-    spriteSetEnv(M2C_FIELD(p0, s32 *, 0x1C));
-    spriteSetScissor(M2C_FIELD(p0, s32 *, 0x1C), 0x12, 0x51, 0x180, 0x140);
+    spriteSetOffset((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0, 0);
+    spriteSetEnv((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites));
+    spriteSetScissor((*(s32*)&((tagWINDOW_WORK*)(p0))->sprites), 0x12, 0x51, 0x180, 0x140);
     if ((s32) M2C_FIELD(&_CB, s32 *, 0xB150) == 0) {
         goto block_35;
     }
@@ -8529,7 +8529,7 @@ void menuCB_tunaideGCEntry04_Disp_1(void *p0, void *p1) {
     }
     temp_r29 = M2C_FIELD(&_CB, s32 *, 0xB164);
     temp_r3 = CReliveHall::getPointer()->getStage(temp_r29)->getDancerQuantity();
-    temp_r4 = M2C_FIELD(p1, s16 *, 6);
+    temp_r4 = (*(s16*)&((tagSPRITE_WORK*)(p1))->id);
     switch (temp_r4) { case 0x5E2: goto sw0_c0x5E2; case 0x5E3: goto sw0_c0x5E3; case 0x5E4: goto sw0_c0x5E4; case 0x5E5: goto sw0_c0x5E5; case 0x5E6: goto sw0_c0x5E6; case 0x5E8: goto sw0_c0x5E8; case 0x5E7: goto sw0_c0x5E7; case 0x5EB: goto sw0_c0x5EB; case 0x5EC: goto sw0_c0x5EC; case 0x5E9: goto sw0_c0x5E9; case 0x5EA: goto sw0_c0x5EA; default: goto block_35; }
 sw0_c0x5E2:;
     menuCB2DPokemonDisp2(p0, p1, 6, ((temp_r29 * 0x10000) & 0xFFFF0000) | 4);

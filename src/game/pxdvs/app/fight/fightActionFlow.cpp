@@ -1816,6 +1816,11 @@ static void _fightActionFlowKaisiNyuujouPokemonSubAppearMsg(FIGHT_TRAINER* train
         fightMenuOpenMsg(msg);
     }
 }
+#ifndef __MWERKS__
+extern "C" { s32 (*PortXD_FightSidePartnerPkx)(u32 side, u32 fightKind) = 0; }
+extern "C" GCuptr Sequence_LoadTrainer(u32 id);
+extern "C" void battleGridSetPartner(GCuptr owner, GCuptr partner);
+#endif
 extern "C" {
 s32 fightActionFlowKaisiNyuujouTrainer(FightAction* action) {
     s32 temp_r3_2;
@@ -1954,6 +1959,24 @@ s32 fightActionFlowKaisiNyuujouTrainer(FightAction* action) {
         }
         var_r20 += 1;
     }
+#ifndef __MWERKS__
+    if (PortXD_FightSidePartnerPkx != 0 && temp_r17 == 4 && temp_r26 == 1 &&
+        (u8)menuCBBios_CurrentlyWorkingToolBattle() != 1 &&
+        fightFloorIsNowEncountVirtualBattle((FIGHT_FLOOR*)(NULL)) != 1 &&
+        fightFloorIsNowEncountOpeningVirtualBattle((FIGHT_FLOOR*)(NULL)) != 1) {
+        FIGHT_TRAINER* own_ = fightSideGetValidFightTrainerPtr((FIGHT_SIDE*)(temp_r3), 0);
+        GCuptr ownSeq_ = own_ != NULL ? (GCuptr)fightTrainer_GetSequencePtr(own_) : 0;
+        s32 pkx_ = ownSeq_ != 0 ? PortXD_FightSidePartnerPkx(0, (u8)fightFloor_GetFightKind((FIGHT_FLOOR*)(NULL))) : 0;
+        if (pkx_ > 0) {
+            GCuptr partner_ = Sequence_LoadTrainer((u32)pkx_);
+            if (partner_ != 0) {
+                battleGridSetPartner(ownSeq_, partner_);
+                battleGridUpdate();
+                battleGridStoreModelVisibilityFlags();
+            }
+        }
+    }
+#endif
     return 1;
 }
 }

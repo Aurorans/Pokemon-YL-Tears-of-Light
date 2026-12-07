@@ -26,14 +26,23 @@ struct tagGsFilePrimObjectEntry {
     f32 angleA;
 };
 
+struct GsVec3 {
+    f32 x, y, z;
+};
+
+enum GsKeyTransform {
+    GS_KEY_SCALE,
+    GS_KEY_TRANS,
+    GS_KEY_PIVOT,
+    GS_KEY_ROT,
+    GS_KEY_TRANSFORM_MAX
+};
+
 struct tagGsFilePrimKeyFrame {
     u8 unk0[4];
     u32 time;
     u8 unk8[8];
-    f32 scale[3];
-    f32 trans[3];
-    f32 pivot[3];
-    f32 rot[3];
+    GsVec3 transform[GS_KEY_TRANSFORM_MAX];
     u8 color[4];
     f32 radius[2];
     u8 unk4C[8];
@@ -42,10 +51,7 @@ struct tagGsFilePrimKeyFrame {
     f32 texOffset[4][2];
     u8 texColor[4][4];
     u8 texColorLow[4][4];
-    u8 nScale[3];
-    u8 nTrans[3];
-    u8 nPivot[3];
-    u8 nRot[3];
+    u8 nTransform[GS_KEY_TRANSFORM_MAX][3];
     u8 nColor[4];
     u8 nRadius[2];
     u8 unkCE[2];
@@ -55,10 +61,7 @@ struct tagGsFilePrimKeyFrame {
     u8 nTexColor[4][4];
     u8 nTexColorLow[4][4];
     u8 unk102[2];
-    const f32* cScale[3];
-    const f32* cTrans[3];
-    const f32* cPivot[3];
-    const f32* cRot[3];
+    const f32* cTransform[GS_KEY_TRANSFORM_MAX][3];
     const f32* cColor[4];
     const f32* cRadius[2];
     const f32* unk14C[2];
@@ -89,10 +92,7 @@ struct GsKeyHeader {
     u8 unk8[0x14];
     u8 texFlag[4];
     u8 unk20[0x18];
-    f32 rangeScale;
-    f32 rangeTrans;
-    f32 rangePivot;
-    f32 rangeRot;
+    f32 rangeTransform[GS_KEY_TRANSFORM_MAX];
     f32 rangeRadius;
     f32 rangeShowAngle;
     f32 rangeTexOffset;
@@ -101,6 +101,8 @@ struct GsKeyHeader {
 
 class GsKeyObject {
 public:
+    inline void GetKeyVector(GsVec3* out, GsKeyTransform kind, const tagGsFilePrimKeyFrame* a,
+                             const tagGsFilePrimKeyFrame* b, f32 t, f32 it) const;
     bool GetShapeMatrix(GSmtx* scaleMtx, GSmtx* mtx, const tagGsFilePrimObjectEntry* entry, u8 count,
                         const u8* order, const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b,
                         f32 t) const;
@@ -121,6 +123,8 @@ public:
     GsVec2 GetTextureScale(const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b, f32 t, u32 idx) const;
     bool GetShapeShowAngle(f32* o0, f32* o1, const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b,
                            f32 t) const;
+    inline void InterpolateRadius(f32* o0, f32* o1, const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b,
+                                  f32 t, f32 it) const;
     bool GetShapeRadius(f32* o0, f32* o1, const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b,
                         f32 t) const;
     f32 GetShapeColorAlpha(const tagGsFilePrimKeyFrame* a, const tagGsFilePrimKeyFrame* b, f32 t) const;
@@ -134,6 +138,9 @@ public:
 extern "C" {
 extern GSmtx mtxIdent;
 void* memcpy(void* dst, const void* src, u32 n);
+#ifndef __MWERKS__
+#define __memcpy memcpy
+#endif
 void PSMTXConcat(const f32 a[3][4], const f32 b[3][4], f32 ab[3][4]);
 void PSMTXRotAxisRad(f32 m[3][4], const f32* axis, f32 rad);
 void PSMTXRotRad(f32 m[3][4], char axis, f32 rad);
@@ -198,78 +205,76 @@ static inline f32 bezierPts(const f32* pts, u8 count, f32 t) {
     return a0 * (iu2 * iu) + a1 * (3.0f * u * iu2) + a2 * (3.0f * u2 * iu) + a3 * (u2 * u);
 }
 
+inline void GsKeyObject::GetKeyVector(GsVec3* out, GsKeyTransform kind, const tagGsFilePrimKeyFrame* a,
+                                      const tagGsFilePrimKeyFrame* b, f32 t, f32 it) const {
+    for (s32 i = 0; i < 3; i++) {
+        if (a->nTransform[kind][i] != 0) {
+            ((f32*)out)[i] = header->rangeTransform[kind] * bezier(a->cTransform[kind][i], a->nTransform[kind][i], t);
+        } else {
+            ((f32*)out)[i] = it * ((const f32*)&a->transform[kind])[i] + t * ((const f32*)&b->transform[kind])[i];
+        }
+    }
+}
+
 bool GsKeyObject::GetShapeMatrix(GSmtx* scaleMtx, GSmtx* mtx, const tagGsFilePrimObjectEntry* entry, u8 count,
                                  const u8* order, const tagGsFilePrimKeyFrame* a,
                                  const tagGsFilePrimKeyFrame* b, f32 t) const {
+    GsVec3 axA;
+    GsVec3 axB;
+    GsVec3 scale;
+    GsVec3 trans;
+    GsVec3 pivot;
+    GsVec3 rot;
     GSmtx rX;
     GSmtx rY;
     GSmtx rZ;
     GSmtx rA;
     GSmtx rB;
-    f32 axA[3];
-    f32 axB[3];
-    f32 scale[3];
-    f32 trans[3];
-    f32 pivot[3];
-    f32 rot[3];
-    f32 it = 1.0f - t;
-    int i;
-    const f32* pa;
-    const f32* pb;
-    pa = a->scale;
-    pb = b->scale;
-    for (i = 0; i < 3; i++) {
-        if (a->nScale[i] != 0) {
-            scale[i] = header->rangeScale * bezier(a->cScale[i], a->nScale[i], t);
-        } else {
-            scale[i] = it * pa[i] + t * pb[i];
-        }
-    }
-    float sx0 = scale[0];
-    f32 sx = sx0, sy = scale[1], sz = scale[2];
-    pa = a->trans;
-    pb = b->trans;
-    for (i = 0; i < 3; i++) {
-        if (a->nTrans[i] != 0) {
-            trans[i] = header->rangeTrans * bezier(a->cTrans[i], a->nTrans[i], t);
-        } else {
-            trans[i] = it * pa[i] + t * pb[i];
-        }
-    }
-    float tx0 = trans[0];
-    f32 tx = tx0, ty = trans[1], tz = trans[2];
-    pa = a->pivot;
-    pb = b->pivot;
-    for (i = 0; i < 3; i++) {
-        if (a->nPivot[i] != 0) {
-            pivot[i] = header->rangePivot * bezier(a->cPivot[i], a->nPivot[i], t);
-        } else {
-            pivot[i] = it * pa[i] + t * pb[i];
-        }
-    }
-    float px0 = pivot[0];
-    f32 px = px0, py = pivot[1], pz = pivot[2];
-    pa = a->rot;
-    pb = b->rot;
-    for (i = 0; i < 3; i++) {
-        if (a->nRot[i] != 0) {
-            rot[i] = header->rangeRot * bezier(a->cRot[i], a->nRot[i], t);
-        } else {
-            rot[i] = it * pa[i] + t * pb[i];
-        }
-    }
-    f32 rx = rot[0], ry = rot[1], rz = rot[2];
-    f32 npx = -pivot[0];
-    f32 rrx;
-    f32 npz;
+    f32 rx;
+    f32 sy;
+    f32 sz;
+    f32 tx;
+    f32 ty;
+    f32 tz;
+    f32 px;
+    f32 py;
+    f32 pz;
+    f32 ry;
+    f32 rz;
+    f32 npx;
     f32 npy;
-    npy = -pivot[1];
-    npz = -pivot[2];
+    f32 npz;
+    f32 rrx;
+    f32 rry;
+    f32 rrz;
+    f32 sx;
+    f32 it = 1.0f - t;
+
+    GetKeyVector(&scale, GS_KEY_SCALE, a, b, t, it);
+    sx = scale.x;
+    sy = scale.y;
+    sz = scale.z;
+    GetKeyVector(&trans, GS_KEY_TRANS, a, b, t, it);
+    tx = trans.x;
+    ty = trans.y;
+    tz = trans.z;
+    GetKeyVector(&pivot, GS_KEY_PIVOT, a, b, t, it);
+    px = pivot.x;
+    py = pivot.y;
+    pz = pivot.z;
+    GetKeyVector(&rot, GS_KEY_ROT, a, b, t, it);
+    rx = rot.x;
+    ry = rot.y;
+    rz = rot.z;
+    npx = -px;
+    npy = -py;
+    npz = -pz;
     u8 identityScale = 1;
+
     memcpy(mtx, &mtxIdent, 0x30);
     rrx = 0.017453292f * rx;
-    f32 rry = 0.017453292f * ry;
-    f32 rrz = 0.017453292f * rz;
+    rry = 0.017453292f * ry;
+    rrz = 0.017453292f * rz;
     for (int n = 0; n < count; n++, order++) {
         switch (*order) {
         case 4:
@@ -319,17 +324,17 @@ bool GsKeyObject::GetShapeMatrix(GSmtx* scaleMtx, GSmtx* mtx, const tagGsFilePri
     }
     if (entry->hasRot != 0) {
         if (entry->hasAxisA != 0) {
-            axA[0] = entry->axisA[0];
-            axA[1] = entry->axisA[1];
-            axA[2] = entry->axisA[2];
-            PSMTXRotAxisRad(rA.m, axA, entry->angleA);
+            axA.x = entry->axisA[0];
+            axA.y = entry->axisA[1];
+            axA.z = entry->axisA[2];
+            PSMTXRotAxisRad(rA.m, &axA.x, entry->angleA);
             PSMTXConcat(rA.m, scaleMtx->m, scaleMtx->m);
         }
         if (entry->hasAxisB != 0) {
-            axB[0] = entry->axisB[0];
-            axB[1] = entry->axisB[1];
-            axB[2] = entry->axisB[2];
-            PSMTXRotAxisRad(rB.m, axB, entry->angleB);
+            axB.x = entry->axisB[0];
+            axB.y = entry->axisB[1];
+            axB.z = entry->axisB[2];
+            PSMTXRotAxisRad(rB.m, &axB.x, entry->angleB);
             PSMTXConcat(rB.m, scaleMtx->m, scaleMtx->m);
         }
         PSMTXTransApply(scaleMtx->m, scaleMtx->m, entry->pos[0], entry->pos[1], entry->pos[2]);
@@ -342,7 +347,7 @@ bool GsKeyObject::GetGradationParameter(u8* kind, tagGScol4ub* out, const tagGsF
     const tagGScol4ub* ga;
     const tagGScol4ub* gb;
     u32 n;
-    *kind = a->gradKind;
+    __memcpy(kind, &a->gradKind, sizeof(a->gradKind));
     if (a->gradKind == 0) {
         ga = a->grad0;
         gb = b->grad0;
@@ -515,6 +520,21 @@ GsVec2 GsKeyObject::GetTextureScale(const tagGsFilePrimKeyFrame* a, const tagGsF
     return r;
 }
 
+inline void GsKeyObject::InterpolateRadius(f32* o0, f32* o1, const tagGsFilePrimKeyFrame* a,
+                                           const tagGsFilePrimKeyFrame* b, f32 t, f32 it) const {
+    f32* dst[2] = {o0, o1};
+    for (int i = 0; i < 2; i++) {
+        if (a->nRadius[i] != 0) {
+            *dst[i] = header->rangeRadius * bezier(a->cRadius[i], a->nRadius[i], t);
+            if (*dst[i] < 0.0f) {
+                *dst[i] = 0.0f;
+            }
+        } else {
+            *dst[i] = GC_FUSED(a->radius[i], it) + b->radius[i] * t;
+        }
+    }
+}
+
 bool GsKeyObject::GetShapeShowAngle(f32* o0, f32* o1, const tagGsFilePrimKeyFrame* a,
                                     const tagGsFilePrimKeyFrame* b, f32 t) const {
     f32* dst[2] = {o0, o1};
@@ -531,18 +551,7 @@ bool GsKeyObject::GetShapeShowAngle(f32* o0, f32* o1, const tagGsFilePrimKeyFram
 
 bool GsKeyObject::GetShapeRadius(f32* o0, f32* o1, const tagGsFilePrimKeyFrame* a,
                                  const tagGsFilePrimKeyFrame* b, f32 t) const {
-    f32* dst[2] = {o0, o1};
-    f32 it = 1.0f - t;
-    for (int i = 0; i < 2; i++) {
-        if (a->nRadius[i] != 0) {
-            *dst[i] = header->rangeRadius * bezier(a->cRadius[i], a->nRadius[i], t);
-            if (*dst[i] < 0.0f) {
-                *dst[i] = 0.0f;
-            }
-        } else {
-            *dst[i] = GC_FUSED(a->radius[i], it) + b->radius[i] * t;
-        }
-    }
+    InterpolateRadius(o0, o1, a, b, t, 1.0f - t);
     return true;
 }
 

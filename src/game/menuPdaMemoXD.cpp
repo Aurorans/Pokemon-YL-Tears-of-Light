@@ -669,108 +669,119 @@ void menuPdaMemoXD::PokemonTokusei(tagWINDOW_WORK* window, tagSPRITE_WORK* sprit
 }
 }
 
-static inline u32 copyWords(u16* src, u16* dst, int prev) {
-    int spaces = 0;
-    u32 k = 0;
-    for (;;) {
-        u16 ch = *src;
-        if (ch == 0x20 || ch == 0x3000) {
-            if (spaces == prev) {
+static inline u32 copyWords(u16* dst, u16* src, s32 lastWord)
+{
+    s32 space;
+    u32 n;
+
+    space = 0;
+    n = 0;
+    while (true) {
+        if (src[n] == 0x20 || src[n] == 0x3000) {
+            if (space == lastWord) {
                 break;
             }
-            *dst = ch;
-            spaces++;
+            dst[n] = src[n];
+            space++;
+        } else if (src[n] == 0) {
+            break;
         } else {
-            if (ch == 0) {
-                break;
-            }
-            *dst = ch;
+            dst[n] = src[n];
         }
-        src++;
-        dst++;
-        k++;
+        n++;
     }
-    return k;
+    dst[n++] = 0;
+
+    return n;
 }
 
-static inline void splitLines(u16* text, u16* buf1, u16* buf2, int best) {
-    u16* p = text;
-    u8 second = 0;
-    int n1 = 0;
-    int n2 = 0;
-    u32 total = GSmsgGetCharLength(text);
-    u32 idx = 0;
-    int spaces = 0;
-    for (;; p++, idx++) {
-        u16 ch = *p;
-        if (ch == 0xFFFF) {
-            continue;
-        }
-        if (ch == 0x20 || ch == 0x3000) {
-            if (spaces == best - 1) {
-                second = 1;
+static inline void splitLines(u16* line1, u16* line2, u16* src, s32 words)
+{
+    s32 space;
+    u32 len1;
+    u32 len2;
+    bool second;
+    u32 length;
+    u32 n;
+
+    space = 0;
+    len1 = 0;
+    len2 = 0;
+    second = false;
+    length = GSmsgGetCharLength(src);
+    n = 0;
+    while (true) {
+        if (src[n] != 0xFFFF) {
+            if (src[n] == 0x20 || src[n] == 0x3000) {
+                if (space == words - 1) {
+                    second = true;
+                } else if (second) {
+                    line2[len2++] = src[n];
+                } else {
+                    line1[len1++] = src[n];
+                }
+                space++;
+            } else if (src[n] == 0) {
+                if (length <= n) {
+                    break;
+                }
             } else if (second) {
-                buf2[n2++] = ch;
+                line2[len2++] = src[n];
             } else {
-                buf1[n1++] = ch;
+                line1[len1++] = src[n];
             }
-            spaces++;
-            continue;
         }
-        if (ch == 0) {
-            if (total <= idx) {
-                break;
-            }
-        } else if (second) {
-            buf2[n2++] = ch;
-        } else {
-            buf1[n1++] = ch;
-        }
+        n++;
     }
-    buf1[n1] = 0;
-    buf2[n2] = 0;
+    line1[len1] = 0;
+    line2[len2] = 0;
 }
 
 extern "C++" {
 void menuPdaMemoXD::PokemonTokuseiSetumei(tagWINDOW_WORK* window, tagSPRITE_WORK* sprite, MEMO_CONTENTS* contents,
                                           unsigned short slot) {
-    CURSOR* c = contents->cursor;
-    void* mon = pokemonDataBiosGetPtr(menuPdaMemoListGetPokemonID(c->pos + c->top));
+    void* mon = pokemonDataBiosGetPtr(menuPdaMemoListGetPokemonID(contents->cursor->pos + contents->cursor->top));
     MenuItem* item = menuItemBiosGetPtr(0x7E, sprite->id);
+    u16* text;
+    u16 tid;
+    u16 first;
+    u32 len;
+    u16* buf1;
+    u16* buf2;
+    s32 words;
+    s32 best;
+    bool wrap;
+    u32 n;
+    u32 size;
+
     GSmsgGetGSchar(0x3BBC);
-    u32 first = pokemonDataBiosGetTokuseiDataId(mon, 0);
-    u16 tid = pokemonDataBiosGetTokuseiDataId(mon, slot);
+    first = pokemonDataBiosGetTokuseiDataId(mon, 0);
+    tid = pokemonDataBiosGetTokuseiDataId(mon, slot);
     if (slot != 0 && tid == first) {
         tid = 0;
     }
     if (tid != 0) {
-        u32 k;
-        u16* text = GSmsgGetGSchar(pokemonTokuseiDataBiosGetDoc(pokemonTokuseiDataBiosGetPtr(tid)));
-        u32 len = GSmsgGetCharLength(text);
-        u16* buf1 = new u16[len + 2];
-        u16* buf2 = new u16[len + 2];
-        u16* name = buf1;
-        int n;
-        n = 0;
-        int best = 0;
-        u8 wrap = 0;
+        text = GSmsgGetGSchar(pokemonTokuseiDataBiosGetDoc(pokemonTokuseiDataBiosGetPtr(tid)));
+        len = GSmsgGetCharLength(text);
+        buf1 = new u16[len + 2];
+        buf2 = new u16[len + 2];
+
+        words = 0;
+        best = 0;
+        wrap = false;
         do {
-            int prev = n;
-            n++;
-            k = copyWords(text, buf1, prev);
-            buf1[k++] = 0;
-            msgctrlSetValue(0x37, (GCuptr)name);
-            u32 width = GSmsgGetRect(0x4276) >> 16;
-            if (width <= item->width) {
-                best = n;
+            n = copyWords(buf1, text, words++);
+            msgctrlSetValue(0x37, (GCuptr)buf1);
+            size = GSmsgGetRect(0x4276);
+            if ((size >> 16) <= item->width) {
+                best = words;
+            } else {
+                wrap = true;
             }
-            u16 rf_t = item->width;
-            if (!(rf_t >= width)) {
-                wrap = 1;
-            }
-        } while (k < len);
+        } while (n < len);
+
         if (wrap) {
-            splitLines(text, buf1, buf2, best);
+            splitLines(buf1, buf2, text, best);
             msgctrlSetValue(0x37, (GCuptr)buf1);
             GSmsgPrint2(window->layer, 0, 0, window->alpha | 0xFFFFFF00, 0x4276);
             msgctrlSetValue(0x37, (GCuptr)buf2);
@@ -779,6 +790,7 @@ void menuPdaMemoXD::PokemonTokuseiSetumei(tagWINDOW_WORK* window, tagSPRITE_WORK
             msgctrlSetValue(0x37, (GCuptr)text);
             GSmsgPrint2(window->layer, 0, 0, window->alpha | 0xFFFFFF00, 0x4276);
         }
+
         delete[] buf1;
         delete[] buf2;
     }

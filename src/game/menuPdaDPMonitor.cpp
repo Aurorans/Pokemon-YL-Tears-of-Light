@@ -397,7 +397,11 @@ void menuPdaDPM::Cursor(tagWINDOW_WORK* window) {
         c->pos = last;
         if (c->top + c->pos >= n) {
             c->pos = last;
+#ifdef __MWERKS__
             c->top = (s8)(n - visible);
+#else
+            c->top = (s16)(n - visible);
+#endif
         }
     }
     if (prev != c->pos + c->top) {

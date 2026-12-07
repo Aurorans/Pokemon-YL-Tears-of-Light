@@ -320,55 +320,210 @@ s32 itemDecItemDataIdAry(ITEM* ary, u16 n, u16 id, u32 cnt_in, s16 slot, u16 unu
     return cnt;
 }
 
-s32 itemAddItemDataIdAry(void* aryv, u16 n, u16 id, u32 cnt, s16 slot, u16 max, u8 mode, u8 flag) {
-    u8 sort;
-    ITEM* p;
-    ITEM* ary = (ITEM*)aryv;
-    if (ary == 0) return -1;
-    if (!itemIdOk(id)) return -1;
-    u16 c16 = cnt;
-    int rem = c16;
-    sort = 0;
-    if (flag == 0) {
-        ITEM* p = itemFindAny(ary, n, id);
-        if (p != 0) {
-            if (item_GetNum(p) < max) {
-                s32 r = itemAddOne(p, id, rem, max);
-                if (r < 0) return r;
-                rem = r;
+static inline u8 itemCheckDataId(u16 itemID) {
+    if (itemDB_GetName(itemID) == 0) {
+        return 0;
+    }
+    if (itemID >= *item_data_index_number) {
+        return 0;
+    }
+    return 1;
+}
+
+static inline u8 itemCheckSlot(ITEM* slot) {
+    if (slot == 0) {
+        return 0;
+    }
+    u16 itemID = item_GetItemDataId(slot);
+    if (itemID == 0) {
+        return 0;
+    }
+    if (itemCheckDataId(itemID) == 0) {
+        return 0;
+    }
+    return 1;
+}
+
+static inline void itemSwapSlot(ITEM* first, ITEM* second) {
+    if (first == 0) {
+        return;
+    }
+    if (second == 0) {
+        return;
+    }
+    ITEM tmp;
+    tmp.id = first->id;
+    tmp.num = first->num;
+    first->id = second->id;
+    first->num = second->num;
+    second->id = tmp.id;
+    second->num = tmp.num;
+}
+
+static inline u8 itemCheckSlotDataId(ITEM* slot, u16 itemID) {
+    if (slot == 0) {
+        return 0;
+    }
+    if (itemCheckSlot(slot) == 0) {
+        return 0;
+    }
+    if (item_GetItemDataId(slot) == itemID) {
+        return 1;
+    }
+    return 0;
+}
+
+static inline ITEM* itemSearchSlot(ITEM* items, u16 count, u16 itemID, u8 searchMode, u16 maxQuantity) {
+    if (items == 0) {
+        return 0;
+    }
+    if (!itemCheckDataId(itemID)) {
+        return 0;
+    }
+    for (u16 i = 0; i < count; i++) {
+        if (searchMode == 2) {
+            if (!itemCheckSlot(&items[i])) {
+                return &items[i];
             }
         } else {
-            ITEM* e = itemFindEmpty(ary, n, id);
-            if (e != 0) {
-                s32 r = itemAddNew(e, id, rem, max);
-                if (r < 0) return r;
-                rem = r;
-                sort = 1;
+            if (itemCheckSlotDataId(&items[i], itemID)) {
+                if (searchMode == 1) {
+                    if (item_GetNum(&items[i]) < maxQuantity) {
+                        return &items[i];
+                    }
+                } else {
+                    return &items[i];
+                }
             }
         }
-    } else if (slot < 0) {
-        for (;;) {
-            ITEM* p = itemFindNotFull(ary, n, id, max);
-            if (p != 0) {
-                s32 r = itemAddOne(p, id, rem, max);
-                if (r < 0) return r;
-                rem = r;
-            } else {
-                ITEM* e = itemFindEmpty(ary, n, id);
-                if (e == 0) break;
-                s32 r = itemAddNew(e, id, rem, (u16)max);
-                if (r < 0) return r;
-                sort = 1;
-                rem = r;
+    }
+    return 0;
+}
+
+static inline s32 itemAddSlotNum(ITEM* slot, u16 num, u16 maxQuantity) {
+    if (slot == 0) {
+        return -1;
+    }
+    if (!itemCheckSlot(slot)) {
+        return -1;
+    }
+    s32 newNum;
+    s32 rest;
+    newNum = item_GetNum(slot);
+    newNum += num;
+    if (newNum > maxQuantity) {
+        rest = newNum - maxQuantity;
+        newNum = maxQuantity;
+    } else {
+        rest = 0;
+    }
+    item_SetNum(slot, newNum);
+    return rest;
+}
+
+static inline s32 itemAddItemDataId(ITEM* slot, u16 itemID, u16 num, u16 maxQuantity) {
+    if (slot == 0) {
+        return -1;
+    }
+    if (!itemCheckDataId(itemID)) {
+        return -1;
+    }
+    if (!itemCheckSlotDataId(slot, itemID)) {
+        return -1;
+    }
+    return itemAddSlotNum(slot, num, maxQuantity);
+}
+
+static inline void itemInitSlot(ITEM* slot) {
+    if (slot != 0) {
+        item_SetItemDataId(slot, 0);
+        item_SetNum(slot, 0);
+    }
+}
+
+static inline s32 itemAddNewItemDataId(ITEM* slot, u16 itemID, u16 num, u16 maxQuantity) {
+    if (slot == 0) {
+        return -1;
+    }
+    if (!itemCheckDataId(itemID)) {
+        return -1;
+    }
+    itemInitSlot(slot);
+    item_SetItemDataId(slot, itemID);
+    s32 rest = itemAddSlotNum(slot, num, maxQuantity);
+    if (rest < 0) {
+        return rest;
+    }
+    return rest;
+}
+
+s32 itemAddItemDataIdAry(ITEM* items, u16 count, u16 itemID, u16 quantity, s16 firstSlot, u16 maxQuantity,
+                         u8 sortMode, u8 insertionMode) {
+    if (items == 0) {
+        return -1;
+    }
+    if (!itemCheckDataId(itemID)) {
+        return -1;
+    }
+
+    s32 rest = quantity;
+    u8 sortNeeded = 0;
+    ITEM* slot;
+
+    if (insertionMode == 0) {
+        slot = itemSearchSlot(items, count, itemID, 0, maxQuantity);
+        if (slot != 0) {
+            if (item_GetNum(slot) < maxQuantity) {
+                s32 remaining = itemAddItemDataId(slot, itemID, rest, maxQuantity);
+                if (remaining < 0) {
+                    return remaining;
+                }
+                rest = remaining;
             }
-            if (rem <= 0) break;
+        } else {
+            slot = itemSearchSlot(items, count, itemID, 2, maxQuantity);
+            if (slot != 0) {
+                s32 remaining = itemAddNewItemDataId(slot, itemID, rest, maxQuantity);
+                if (remaining < 0) {
+                    return remaining;
+                }
+                rest = remaining;
+                sortNeeded = 1;
+            }
+        }
+    } else if (firstSlot < 0) {
+        while (true) {
+            slot = itemSearchSlot(items, count, itemID, 1, maxQuantity);
+            if (slot != 0) {
+                s32 remaining = itemAddItemDataId(slot, itemID, rest, maxQuantity);
+                if (remaining < 0) {
+                    return remaining;
+                }
+                rest = remaining;
+            } else {
+                slot = itemSearchSlot(items, count, itemID, 2, maxQuantity);
+                if (slot == 0) {
+                    break;
+                }
+                s32 remaining = itemAddNewItemDataId(slot, itemID, rest, maxQuantity);
+                if (remaining < 0) {
+                    return remaining;
+                }
+                sortNeeded = 1;
+                rest = remaining;
+            }
+            if (rest <= 0) {
+                break;
+            }
         }
     } else {
-        p = ary + slot;
-        rem = itemAddOne(p, id, c16, max);
+        rest = itemAddItemDataId(&items[firstSlot], itemID, quantity, maxQuantity);
     }
-    if (sort == 1) _itemSortAry(ary, n, mode);
-    return rem;
+
+    if (sortNeeded == 1) {
+        _itemSortAry(items, count, sortMode);
+    }
+    return rest;
 }
 
 s32 itemGetQuantityInAry(ITEM* ary, u16 n, u16 id, u16 unused) {
@@ -407,39 +562,42 @@ s32 itemSearchItemDataIdAry(void* aryv, u16 n, u16 id, u8 mode, u16 max) {
 
 }
 
-static void _itemSortAry(ITEM* ary, u16 n, u8 mode) {
-    if (ary != 0 && n != 0) {
-        if (mode == 0 || mode == 1) {
-            ITEM* q;
-            for (int i = 0; i < (int)(n - 1); i++) {
-                ITEM* p = &ary[i];
-                if (!itemOk(p)) {
-                    int j = i + 1;
-                    q = ary + j;
-                    for (; j < (int)n; q++, j++) {
-                        if (itemOk(q) == 1) {
-                            itemSwapI(p, ary + j);
-                            break;
-                        }
+static void _itemSortAry(ITEM* items, u16 num, u8 mode) {
+    s32 i;
+    s32 j;
+
+    if (items == 0) {
+        return;
+    }
+    if (num == 0) {
+        return;
+    }
+
+    if (mode == 0 || mode == 1) {
+        for (i = 0; i < num - 1; i++) {
+            ITEM* slot = &items[i];
+            if (!itemCheckSlot(slot)) {
+                for (j = i + 1; j < num; j++) {
+                    if (itemCheckSlot(&items[j]) == 1) {
+                        itemSwapSlot(slot, &items[j]);
+                        break;
                     }
                 }
             }
         }
-        if (mode == 1) {
-            int i;
-            int last = n - 1;
-            ITEM* q;
-            ITEM* p = ary;
-            int j;
-            for (i = 0; i < last; p++, i++) {
-                if (itemOk(p)) {
-                    j = i + 1;
-                    q = ary + j;
-                    for (; j < (int)n; q++, j++) {
-                        if (itemOk(q)) {
-                            u16 a = item_GetItemDataId(p);
-                            u16 b = item_GetItemDataId(q);
-                            if (a > b) itemSwapI(p, q);
+    }
+
+    if (mode == 1) {
+        for (i = 0; i < num - 1; i++) {
+            ITEM* slot = &items[i];
+            if (itemCheckSlot(slot)) {
+                for (j = i + 1; j < num; j++) {
+                    ITEM* other = &items[j];
+                    if (itemCheckSlot(other)) {
+                        u16 itemID = item_GetItemDataId(slot);
+                        u16 otherItemID = item_GetItemDataId(other);
+                        if (itemID > otherItemID) {
+                            itemSwapSlot(slot, other);
                         }
                     }
                 }

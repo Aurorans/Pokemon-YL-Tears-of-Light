@@ -423,6 +423,10 @@ void winAnimeCursor(tagWINDOW_WORK* w, tagSPRITE_WORK* sp)
 static inline void wsPos(s16 x, s16 y);
 static inline void wsCol(u8 r, u8 g, u8 b, u8 a);
 
+#ifndef __MWERKS__
+extern "C" u8 PortXD_WinSpriteKeepAlphaMode = 0;
+#endif
+
 void winSpriteDraw(tagWINDOW_WORK* w, tagSPRITE_WORK* sp)
 {
     u8 b;
@@ -447,6 +451,11 @@ void winSpriteDraw(tagWINDOW_WORK* w, tagSPRITE_WORK* sp)
         _spriteSetAlphaMode(gfx, sp->b75);
     } else {
         spriteSetEnv(layer);
+#ifndef __MWERKS__
+        if (PortXD_WinSpriteKeepAlphaMode) {
+            _spriteSetAlphaMode(gfx, sp->b75);
+        }
+#endif
     }
     if (!winSpriteGetDisp(sp)) {
         return;

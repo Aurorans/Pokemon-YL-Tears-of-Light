@@ -176,6 +176,9 @@ u8 GSgfxVFHasElement(GSgfxVF*, int);
 void GXFlush();
 void* memset(void*, int, u32);
 void* memcpy(void*, const void*, u32);
+#ifndef __MWERKS__
+#define __memcpy memcpy
+#endif
 }
 
 struct RegBlend { GC_BITS12(u32 id : 8, u32 pad : 8, u32 pad2 : 3, u32 lop : 1, u32 sub : 1, u32 src : 3, u32 dst : 3, u32 alphaUpd : 1, u32 colorUpd : 1, u32 dither : 1, u32 logic : 1, u32 blend : 1) };
@@ -362,6 +365,11 @@ struct ChanCache { u8 a; s32 w[5]; };
 struct TevOrderCache { s32 a, b, c; };
 struct TevInCache { s32 a, b, c, d; };
 typedef GSgfxLayerTevOp TevOpCache;
+struct ColorCache {
+    u8 invalid;
+    GSgfxLayerRGBA color;
+};
+
 struct GSState {
     u32 dirty;
     u32 dTref;
@@ -444,7 +452,8 @@ struct GSState {
     u8 c454;
     u8 pad455[3];
     ChanCache chan[4];
-    u8 ambMat[4][5];
+    ColorCache amb[2];
+    ColorCache mat[2];
     TevOrderCache tevOrder[16];
     u8 c58c[2];
     u8 pad58e[2];
@@ -530,7 +539,7 @@ inline void GSgfx_GCSetTevDirect(s32 stage);
 inline void GSgfx_GCSetTevIndBumpXYZ(s32 stage, u8 indId, s32 mtx);
 inline void GSgfx_GCSetTevIndRepeat(s32 stage);
 inline void GSgfx_GCSetTevIndWarp(s32 stage, u8 indId, u8 signMod, u8 wrap, s32 mtx);
-inline void GSgfx_GCSetTevIndirect(s32 stage, u8 indId, s32 fmt, s32 bias, s32 mtx, s32 ws, s32 wt, u8 addPrev, u8 utc, s32 alpha);
+inline void GSgfx_GCSetTevIndirect(s32 stage, s32 indId, s32 fmt, s32 bias, s32 mtx, s32 ws, s32 wt, u8 addPrev, u8 utc, s32 alpha);
 inline void GSgfx_GCSetTevKColor(s32 i, GSColor c);
 inline void GSgfx_GCSetTevOrder(s32 stage, s32 coord, s32 map, s32 color);
 inline void GSgfx_GCSetTevSwapModeTable(s32 t, s32 r, s32 g, s32 b, s32 a);
@@ -1500,8 +1509,18 @@ inline void GSgfx_GCSetTevIndWarp(s32 stage, u8 indId, u8 signMod, u8 wrap, s32 
 }
 #pragma pop
 
-inline void GSgfx_GCSetTevIndirect(s32 stage, u8 indId, s32 fmt, s32 bias, s32 mtx, s32 ws, s32 wt, u8 addPrev, u8 utc, s32 alpha) {
-    GSIndSet(stage, indId, fmt, bias, mtx, ws, wt, addPrev, utc, alpha);
+inline void GSgfx_GCSetTevIndirect(s32 stage, s32 indId, s32 fmt, s32 bias, s32 mtx, s32 ws, s32 wt, u8 addPrev, u8 utc, s32 alpha) {
+    gsgfxState->indCmd[stage].indId = indId;
+    gsgfxState->indCmd[stage].fmt = fmt;
+    gsgfxState->indCmd[stage].bias = bias;
+    gsgfxState->indCmd[stage].alpha = alpha;
+    gsgfxState->indCmd[stage].matrix = mtx;
+    gsgfxState->indCmd[stage].wrapS = ws;
+    gsgfxState->indCmd[stage].wrapT = wt;
+    gsgfxState->indCmd[stage].utcLod = utc;
+    gsgfxState->indCmd[stage].addPrev = addPrev;
+    gsgfxState->indDirty |= 1 << stage;
+    gsgfxState->indStatus[stage] = 2;
 }
 
 inline void GSgfx_GCSetTevDirect(s32 stage) {
@@ -1627,7 +1646,7 @@ inline void GSgfx_GCSetTevOrder(s32 stage, s32 coord, s32 map, s32 color) {
     }
 }
 
-inline void GSWriteXfColorC(u32 reg, GSColor c) {
+inline void GSWriteXfColorC(u32 reg, const GSColor& c) {
     GX_WGPIPE.u8 = 0x10;
     GX_WGPIPE.u16 = 0;
     GX_WGPIPE.u16 = reg;
@@ -1636,28 +1655,28 @@ inline void GSWriteXfColorC(u32 reg, GSColor c) {
 
 inline void GSgfx_GCSetMatColor(s32 ch, GSColor c) {
     const int i = ch - 4;
-    u8* state = (u8*)gsgfxState;
-    if (*(u32*)(state + i * 5 + 0x4c3) == RAW(c) && *(state + i * 5 + 0x4c2) != 1) {
+    GSState* state = gsgfxState;
+    if (RAW(state->mat[i].color) == RAW(c) && state->mat[i].invalid != 1) {
         return;
     }
     const GSColor components = c;
     const u16 reg = 0x100c + (ch & 1);
     GSWriteXfColorC(reg, components);
-    *(u32*)(state + i * 5 + 0x4c3) = RAW(components);
-    *((u8*)gsgfxState + i * 5 + 0x4c2) = 0;
+    __memcpy(&state->mat[i].color, &components, sizeof(components));
+    gsgfxState->mat[i].invalid = 0;
 }
 
 inline void GSgfx_GCSetAmbColor(s32 ch, GSColor c) {
     const int i = ch - 4;
-    u8* state = (u8*)gsgfxState;
-    if (*(u32*)(state + i * 5 + 0x4b9) == RAW(c) && *(state + i * 5 + 0x4b8) != 1) {
+    GSState* state = gsgfxState;
+    if (RAW(state->amb[i].color) == RAW(c) && state->amb[i].invalid != 1) {
         return;
     }
     const GSColor components = c;
     const u16 reg = 0x100a + (ch & 1);
     GSWriteXfColorC(reg, components);
-    *(u32*)(state + i * 5 + 0x4b9) = RAW(components);
-    *((u8*)gsgfxState + i * 5 + 0x4b8) = 0;
+    __memcpy(&state->amb[i].color, &components, sizeof(components));
+    gsgfxState->amb[i].invalid = 0;
 }
 
 static inline void _GCWriteChanCtrl(s32 chan, u8 enable, s32 amb, s32 mat, s32 lights, s32 diff, s32 attn, ChanCache* c) {

@@ -113,6 +113,43 @@ void GSgfxZCompare(int a, int b);
 void GSgfxPixelMode(int a, int b, int c);
 }
 
+static inline void putPackedColor(u32* packed) {
+    u8* c = (u8*)packed;
+    GXColor4u8(c[0], c[1], c[2], c[3]);
+}
+
+static void drawHitMdl(CCD_HITMDL_HEAD* head, GSmtx* mtx, GSmtx* rot) {
+    Vec3 verts[3];
+    Color4 color = {0xFF, 0xFF, 0xFF, 0xFF};
+    u32 i;
+    u8* tri;
+    int j;
+
+    tri = head->data;
+    for (i = 0; i < head->count; i++, tri += 0x34) {
+        for (j = 0; j < 3; j++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &verts[j]);
+        }
+        GSgfxDLPrimitiveType(0xA8);
+        for (j = 0; j < 3; j++) {
+            int next = j + 1;
+            if (next >= 3) {
+                next = 0;
+            }
+            GSgfxDLBeginSurface(2);
+            GXWGFifo.f32 = verts[j].x;
+            GXWGFifo.f32 = verts[j].y;
+            GXWGFifo.f32 = verts[j].z;
+            putPackedColor((u32*)&color);
+            GXWGFifo.f32 = verts[next].x;
+            GXWGFifo.f32 = verts[next].y;
+            GXWGFifo.f32 = verts[next].z;
+            putPackedColor((u32*)&color);
+            GSgfxDLEndSurface();
+        }
+    }
+}
+
 static inline void putVtx(const Vec3& v, const Color4& c) {
     GXWGFifo.f32 = v.x;
     GXWGFifo.f32 = v.y;
@@ -199,6 +236,74 @@ static inline void drawObj(CCD_DRAW_OBJ* obj, GSmtx* mtx, GSmtx* rot) {
     }
 }
 
+static inline f32 _walkLevelColor(int level) {
+    return 127.0f * ((f32)level / 15.0f) + 128.0f;
+}
+
+static void drawWalkMdl(CCD_WALKMDL_HEAD* head, GSmtx* mtx, GSmtx* rot) {
+    u32 i;
+    Vec3 v;
+    CCD_WALKTRI* tri;
+    Color4 color;
+
+    GSgfxDLPrimitiveType(0x90);
+    tri = (CCD_WALKTRI*)head->data;
+    for (i = 0; i < head->count; i++, tri++) {
+        int j;
+        int level;
+        memset(&color, 0, sizeof(color));
+        color.a = 0xC0;
+        level = tri->attr.lo + 1;
+        color.g = (u8)_walkLevelColor(tri->attr.hi);
+        if (level >= 16) {
+            level = 0;
+        }
+        color.b = (u8)(255.0f * ((f32)level / 15.0f));
+        level = tri->layer.hi;
+        if (level > 0) {
+            color.r = level * 4 + 0xC0;
+        }
+        GSgfxDLBeginSurface(3);
+        for (j = 0; j < 3; j++) {
+            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[j]), &v);
+            GXWGFifo.f32 = v.x;
+            GXWGFifo.f32 = 0.1f + v.y;
+            GXWGFifo.f32 = v.z;
+            GXWGFifo.u8 = color.r;
+            GXWGFifo.u8 = color.g;
+            GXWGFifo.u8 = color.b;
+            GXWGFifo.u8 = color.a;
+        }
+        GSgfxDLEndSurface();
+    }
+}
+
+static void* makeDisplayListFixedObj() {
+    CCD_DRAW_FILEHEAD* head;
+    u32 i;
+    CCD_DRAW_OBJ* obj;
+    GSmtx mtx;
+    GSmtx rot;
+
+    head = GScolsys2GetCCDFileHead();
+    if (head == 0) {
+        return 0;
+    }
+    memset(&_colsysDL, 0, sizeof(_colsysDL));
+    GSgfxDLBegin(&_colsysDL, GScolsys2.buf, 0x400, 0x8000);
+    obj = head->objs;
+    for (i = 0; i < head->numObjs; i++, obj++) {
+        if (obj->flags & 1) {
+            continue;
+        }
+        GScolsys2GetObjMatrix(&mtx, i);
+        GScolsys2GetObjRotMatrix(&rot, i);
+        drawObj(obj, &mtx, &rot);
+    }
+    GSgfxDLEnd();
+    return &_colsysDL;
+}
+
 extern "C" {
 void GScolsys2Draw(void) {
     CCD_DRAW_FILEHEAD* head;
@@ -246,99 +351,3 @@ void GScolsys2Draw(void) {
     GScolsys2HumanDispColision();
 }
 }
-static void* makeDisplayListFixedObj() {
-    CCD_DRAW_FILEHEAD* head;
-    u32 i;
-    CCD_DRAW_OBJ* obj;
-    GSmtx mtx;
-    GSmtx rot;
-
-    head = GScolsys2GetCCDFileHead();
-    if (head == 0) {
-        return 0;
-    }
-    memset(&_colsysDL, 0, sizeof(_colsysDL));
-    GSgfxDLBegin(&_colsysDL, GScolsys2.buf, 0x400, 0x8000);
-    obj = head->objs;
-    for (i = 0; i < head->numObjs; i++, obj++) {
-        if (obj->flags & 1) {
-            continue;
-        }
-        GScolsys2GetObjMatrix(&mtx, i);
-        GScolsys2GetObjRotMatrix(&rot, i);
-        drawObj(obj, &mtx, &rot);
-    }
-    GSgfxDLEnd();
-    return &_colsysDL;
-}
-
-static inline f32 _walkLevelColor(int level) {
-    return 127.0f * ((f32)level / 15.0f) + 128.0f;
-}
-
-static void drawWalkMdl(CCD_WALKMDL_HEAD* head, GSmtx* mtx, GSmtx* rot) {
-    u32 i;
-    Vec3 v;
-    CCD_WALKTRI* tri;
-    Color4 color;
-
-    GSgfxDLPrimitiveType(0x90);
-    tri = (CCD_WALKTRI*)head->data;
-    for (i = 0; i < head->count; i++, tri++) {
-        int j;
-        int level;
-        memset(&color, 0, sizeof(color));
-        color.a = 0xC0;
-        level = tri->attr.lo + 1;
-        color.g = (u8)_walkLevelColor(tri->attr.hi);
-        if (level >= 16) {
-            level = 0;
-        }
-        color.b = (u8)(255.0f * ((f32)level / 15.0f));
-        level = tri->layer.hi;
-        if (level > 0) {
-            color.r = level * 4 + 0xC0;
-        }
-        GSgfxDLBeginSurface(3);
-        for (j = 0; j < 3; j++) {
-            PSMTXMultVec(mtx, GC_VEC3P(Vec3, &tri->v[j]), &v);
-            GXWGFifo.f32 = v.x;
-            GXWGFifo.f32 = 0.1f + v.y;
-            GXWGFifo.f32 = v.z;
-            GXWGFifo.u8 = color.r;
-            GXWGFifo.u8 = color.g;
-            GXWGFifo.u8 = color.b;
-            GXWGFifo.u8 = color.a;
-        }
-        GSgfxDLEndSurface();
-    }
-}
-
-static void drawHitMdl(CCD_HITMDL_HEAD* head, GSmtx* mtx, GSmtx* rot) {
-    Color4 color = {0xFF, 0xFF, 0xFF, 0xFF};
-    Color4 c2;
-    u32 i;
-    Vec3 verts[3];
-    u8* tri = head->data;
-
-    c2 = color;
-
-    for (i = 0; i < head->count; i++, tri += 0x34) {
-        int j;
-        for (j = 0; j < 3; j++) {
-            PSMTXMultVec(mtx, GC_VEC3P(Vec3, (gc_vec(Vec3)*)(tri + j * 12)), &verts[j]);
-        }
-        GSgfxDLPrimitiveType(0xA8);
-        for (j = 0; j < 3; j++) {
-            int next = j + 1;
-            if (next >= 3) {
-                next = 0;
-            }
-            GSgfxDLBeginSurface(2);
-            putVtx(verts[j], c2);
-            putVtx(verts[next], c2);
-            GSgfxDLEndSurface();
-        }
-    }
-}
-

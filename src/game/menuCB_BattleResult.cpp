@@ -69,9 +69,7 @@ static s32 _menuCB_BattleResultTaisen(_MENUCBWORK* work) {
     s32 result = fightGetFightResultId();
     s32 state;
     u8 done = 0;
-    s32 busy;
     s32 ret;
-    s32 place;
     menuSetEnablePort(0);
     for (;;) {
         switch ((u16)result) {
@@ -213,12 +211,12 @@ static s32 _menuCB_BattleResultTaisen(_MENUCBWORK* work) {
         winMsgClose(1);
         if (ret == -1 || ret == 0xA9) {
             state = 0;
-            busy = 1;
-            place = (u16)_menuCBResultGetHomePlace();
+            s32 busy = 1;
+            u16 place = _menuCBResultGetHomePlace();
             do {
                 switch (state) {
                 case 0:
-                    if (place == 0) {
+                    if ((s32)place == 0) {
                         state = 1;
                     } else {
                         state = 2;

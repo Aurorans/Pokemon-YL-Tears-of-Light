@@ -100,6 +100,7 @@ public:
     virtual bool _update(f32 dt);
     void UpdateModulation();
     void InitModulation();
+    inline void StopModulation();
 
     void* m_target;
     u8 m_saved[4];

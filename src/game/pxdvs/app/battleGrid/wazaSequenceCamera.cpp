@@ -165,18 +165,15 @@ struct FOVShot {
     u8 timingMode;
 };
 
-static inline void FovRange(wazaSequenceCameraParams* params, f32 radius, f32* lowFov, f32* highFov) {
+static inline void FovRange(wazaSequenceCameraParams* params, f32* lowFov, f32* highFov, f32 radius) {
     f32 span = 0.75f * params->size;
     if (params->height > span) {
         span = params->height;
     }
-    *lowFov = (f32)atan2(0.6f * span, radius);
-    *lowFov = 57.29578f * (2.0f * *lowFov);
-    *highFov = (f32)atan2(1.8f * span, radius);
-    *highFov = 57.29578f * (2.0f * *highFov);
-}
-
-static inline void FovClamp(f32* lowFov, f32* highFov) {
+    f32 angle = atan2(0.6f * span, radius);
+    *lowFov = angle * 2.0f * (f32)(180.0 / 3.141592653589793);
+    angle = atan2(1.8f * span, radius);
+    *highFov = angle * 2.0f * (f32)(180.0 / 3.141592653589793);
     if (*lowFov < 15.0f) {
         *lowFov = 15.0f;
     }
@@ -229,11 +226,15 @@ void _wazaSequenceCameraDoDollyPosition(TemplateExpFileHeader* header, wazaSeque
 f32 _wazaSequenceCameraSelectDuration(u8 mode, f32* thresholds, f32 duration);
 
 inline f32 _wazaSequenceCameraGetDistance(wazaSequenceCameraParams* params) {
-    return Lerp(params->distanceMin, params->distanceMax, HSD_Randf());
+    f32 random = HSD_Randf();
+    f32 range = params->distanceMax - params->distanceMin;
+    return range * random + params->distanceMin;
 }
 
 inline f32 _wazaSequenceCameraGetHeight(wazaSequenceCameraParams* params, f32) {
-    return Lerp(params->heightMin, params->heightMax, HSD_Randf());
+    f32 random = HSD_Randf();
+    f32 range = params->heightMax - params->heightMin;
+    return range * random + params->heightMin;
 }
 
 inline void _wazaSequenceCameraDoWhalohPosition(TemplateExpFileHeader* header, wazaSequenceCameraParams* params,
@@ -328,11 +329,13 @@ inline void _wazaSequenceCameraDoStillPosition(TemplateExpFileHeader* header, wa
     distance = _wazaSequenceCameraGetDistance(params);
     height = _wazaSequenceCameraGetHeight(params, distance);
     if (reverse) {
-        rotation = (params->rotationBase - params->rotationMin) -
-                   (params->rotationMax - params->rotationMin) * HSD_Randf();
+        f32 random = HSD_Randf();
+        f32 range = params->rotationMax - params->rotationMin;
+        rotation = (params->rotationBase - params->rotationMin) - range * random;
     } else {
-        rotation = (params->rotationMax - params->rotationMin) * HSD_Randf() +
-                   (params->rotationBase + params->rotationMin);
+        f32 random = HSD_Randf();
+        f32 range = params->rotationMax - params->rotationMin;
+        rotation = range * random + (params->rotationBase + params->rotationMin);
     }
 
     cameraSetDistance(1.25f * distance);
@@ -362,15 +365,15 @@ inline void _wazaSequenceCameraDoAroundPosition(TemplateExpFileHeader* header, w
     distance = _wazaSequenceCameraGetDistance(params);
     height = _wazaSequenceCameraGetHeight(params, distance);
     if (reverse) {
-        rotA = (params->rotationBase - params->rotationMin) -
-               (params->rotationMax - params->rotationMin) * HSD_Randf();
-        rotB = (params->rotationBase - params->rotationMin) -
-               (params->rotationMax - params->rotationMin) * HSD_Randf();
+        f32 r1 = HSD_Randf();
+        rotA = (params->rotationBase - params->rotationMin) - (params->rotationMax - params->rotationMin) * r1;
+        f32 r2 = HSD_Randf();
+        rotB = (params->rotationBase - params->rotationMin) - (params->rotationMax - params->rotationMin) * r2;
     } else {
-        rotA = (params->rotationMax - params->rotationMin) * HSD_Randf() +
-               (params->rotationBase + params->rotationMin);
-        rotB = (params->rotationMax - params->rotationMin) * HSD_Randf() +
-               (params->rotationBase + params->rotationMin);
+        f32 r1 = HSD_Randf();
+        rotA = (params->rotationMax - params->rotationMin) * r1 + (params->rotationBase + params->rotationMin);
+        f32 r2 = HSD_Randf();
+        rotB = (params->rotationMax - params->rotationMin) * r2 + (params->rotationBase + params->rotationMin);
     }
     if (rotA > rotB) {
         f32 swap = rotA;
@@ -431,7 +434,13 @@ void _wazaSequenceCameraDoPosition(ModelSequence* modelSequence, wazaSequenceCam
     TemplateExpFileHeader* timing =
         (TemplateExpFileHeader*)(modelSequence->timings + modelSequence->sequenceId * 0xD0);
 
-    cameraLockYTarget((GC_AT(u32, timing, 8) >> 4) & 1);
+    u8 lockY;
+    if (GC_AT(u32, timing, 8) & 0x10) {
+        lockY = 1;
+    } else {
+        lockY = 0;
+    }
+    cameraLockYTarget(lockY);
 
     switch (params->motion) {
     case 0:
@@ -546,124 +555,91 @@ void _wazaSequenceCameraDoDollyPosition(TemplateExpFileHeader* header, wazaSeque
 
 void _wazaSequenceCameraDoFOV(ModelSequence* modelSequence, wazaSequenceCameraParams* params,
                               int flags, f32 scale) {
-    FOVTiming* timing;
-    int sequenceId;
-    s32 count;
-    FOVShot* shot;
-    int i;
-    int choice;
-    f32 startTime;
-    f32 currentFov;
-    f32 prevTime;
-    f32 fov;
-    f32 lowFov;
-    f32 endTime;
-    f32 duration;
-    f32 nextTime;
-    f32 highFov;
-    f32 mixStart;
-    f32 mixEnd;
-
-    sequenceId = modelSequence->sequenceId;
-    timing = (FOVTiming*)(modelSequence->timings + sequenceId * 0xD0);
-    count = timing->count;
+    int sequenceId = modelSequence->sequenceId;
+    FOVTiming* timing = (FOVTiming*)(modelSequence->timings + sequenceId * 0xD0);
+    s32 count = timing->count;
+    f32 ratio, endLow, prevTime, nextTime, mixStart, mixEnd, currentFov;
+    f32 lowFov, highFov;
     mixStart = 0.0f;
     mixEnd = 1.0f;
-    FovRange(params, params->nearLength, &lowFov, &highFov);
-    FovClamp(&lowFov, &highFov);
-
+    FovRange(params, &lowFov, &highFov, params->nearLength);
     switch (params->motion) {
     case 0:
     case 4:
-    case 5:
-        if (flags & 0x80) {
-            choice = 1;
-        } else if (flags & 0x200) {
-            choice = 4;
-        } else {
-            choice = 2;
-        }
+    case 5: {
+        int choice;
+        if (flags & 0x80) choice = 1;
+        else if (flags & 0x200) choice = 4;
+        else choice = 2;
         FovMix(choice, &mixStart, &mixEnd);
-        fov = mixStart + (mixEnd - mixStart) * HSD_Randf();
-        fov = fov * (highFov - lowFov) + lowFov;
-        gFOVlist[1].end = fov;
-        gFOVlist[1].start = fov;
-        gFOVlist[0].end = fov;
-        gFOVlist[0].start = fov;
-        gCurrentFOV = fov;
-        gFOVlist[1].endTime = timing->times[0] * scale;
-        gFOVlist[1].startTime = timing->times[0] * scale;
-        gFOVlist[0].endTime = timing->times[0] * scale;
-        gFOVlist[0].startTime = timing->times[0] * scale;
-        gCurrentFOVTime = timing->times[0] * scale;
+        ratio = mixStart + (mixEnd - mixStart) * HSD_Randf();
+        f32 fov = lowFov + ratio * (highFov - lowFov);
+        gCurrentFOV = gFOVlist[0].start = gFOVlist[0].end = gFOVlist[1].start = gFOVlist[1].end = fov;
+        gCurrentFOVTime = gFOVlist[0].startTime = gFOVlist[0].endTime = gFOVlist[1].startTime = gFOVlist[1].endTime = timing->times[0] * scale;
         cameraSetFov(fov);
-        return;
+        break;
     }
-
-    shot = (FOVShot*)((u8*)wazaSequenceCameraGetPattern(sequenceId != 8 && sequenceId != 9, flags) + 4);
-
-    FovMix(shot->flags0, &mixStart, &mixEnd);
-    fov = mixStart + (mixEnd - mixStart) * HSD_Randf();
-    fov = fov * (highFov - lowFov) + lowFov;
-    gFOVlist[1].end = fov;
-    gFOVlist[1].start = fov;
-    gFOVlist[0].end = fov;
-    gFOVlist[0].start = fov;
-    gCurrentFOV = fov;
-    gFOVlist[1].endTime = timing->times[0] * scale;
-    gFOVlist[1].startTime = timing->times[0] * scale;
-    gFOVlist[0].endTime = timing->times[0] * scale;
-    gFOVlist[0].startTime = timing->times[0] * scale;
-    gCurrentFOVTime = timing->times[0] * scale;
-    cameraSetFov(fov);
-
-    if (count <= 2) {
-        return;
-    }
-
-    nextTime = timing->times[0];
-    currentFov = fov;
-    for (i = 0; i < 2; i++, shot++) {
-        prevTime = nextTime;
-        nextTime = timing->times[i + 1];
-        if (prevTime == nextTime) {
-            gFOVlist[i].startTime = prevTime * scale;
-            gFOVlist[i].endTime = prevTime * scale;
-            gFOVlist[i].start = currentFov;
-            gFOVlist[i].end = currentFov;
-        } else switch (shot->mode) {
-        case 3:
-        case 4:
-            duration = _wazaSequenceCameraSelectDuration(shot->durationMode, shot->thresholds,
-                                                         nextTime - prevTime);
-            FovRange(params, ((f32*)params)[i + 11], &lowFov, &highFov);
-            FovClamp(&lowFov, &highFov);
-            FovMix(shot->flags, &mixStart, &mixEnd);
-            fov = mixStart + (mixEnd - mixStart) * HSD_Randf();
-            fov = fov * (highFov - lowFov) + lowFov;
-            if (shot->timingMode == 2) {
-                endTime = nextTime;
-                startTime = nextTime - duration;
-            } else {
-                startTime = prevTime;
-                endTime = prevTime + duration;
-            }
-            gFOVlist[i].startTime = startTime * scale;
-            gFOVlist[i].endTime = endTime * scale;
-            gFOVlist[i].start = currentFov;
+    default: {
+        bool attack = sequenceId != 8 && sequenceId != 9;
+        FOVShot* shot = (FOVShot*)((u8*)wazaSequenceCameraGetPattern(attack, flags) + 4);
+        FovMix(shot->flags0, &mixStart, &mixEnd);
+        ratio = mixStart + (mixEnd - mixStart) * HSD_Randf();
+        f32 fov = lowFov + ratio * (highFov - lowFov);
+        gCurrentFOV = gFOVlist[0].start = gFOVlist[0].end = gFOVlist[1].start = gFOVlist[1].end = fov;
+        gCurrentFOVTime = gFOVlist[0].startTime = gFOVlist[0].endTime = gFOVlist[1].startTime = gFOVlist[1].endTime = timing->times[0] * scale;
+        cameraSetFov(fov);
+        if (count > 2) {
             currentFov = fov;
-            gFOVlist[i].end = fov;
-            break;
-        case 0:
-        case 1:
-        case 2:
-        default:
-            gFOVlist[i].startTime = prevTime * scale;
-            gFOVlist[i].endTime = nextTime * scale;
-            gFOVlist[i].start = currentFov;
-            gFOVlist[i].end = currentFov;
-            break;
+            nextTime = timing->times[0];
+            for (int i = 0; i < 2; ++i, ++shot) {
+                prevTime = nextTime;
+                nextTime = timing->times[i + 1];
+                if (prevTime == nextTime) {
+                    gFOVlist[i].startTime = prevTime * scale;
+                    gFOVlist[i].endTime = prevTime * scale;
+                    gFOVlist[i].start = currentFov;
+                    gFOVlist[i].end = currentFov;
+                } else {
+                    switch (shot->mode) {
+                    case 3:
+                    case 4: {
+                        f32 duration = _wazaSequenceCameraSelectDuration(shot->durationMode, shot->thresholds,
+                                                                         nextTime - prevTime);
+                        f32 endHigh;
+                        FovRange(params, &endLow, &endHigh, ((f32*)params)[i + 11]);
+                        FovMix(shot->flags, &mixStart, &mixEnd);
+                        ratio = mixStart + (mixEnd - mixStart) * HSD_Randf();
+                        f32 startTime, endTime;
+                        f32 endFov = endLow + ratio * (endHigh - endLow);
+                        if (shot->timingMode == 2) {
+                            endTime = nextTime;
+                            startTime = nextTime - duration;
+                        } else {
+                            startTime = prevTime;
+                            endTime = prevTime + duration;
+                        }
+                        gFOVlist[i].startTime = startTime * scale;
+                        gFOVlist[i].endTime = endTime * scale;
+                        gFOVlist[i].start = currentFov;
+                        gFOVlist[i].end = endFov;
+                        currentFov = endFov;
+                        break;
+                    }
+                    case 0:
+                    case 1:
+                    case 2:
+                    default:
+                        gFOVlist[i].startTime = prevTime * scale;
+                        gFOVlist[i].endTime = nextTime * scale;
+                        gFOVlist[i].start = currentFov;
+                        gFOVlist[i].end = currentFov;
+                        break;
+                    }
+                }
+            }
         }
+        break;
+    }
     }
 }
 

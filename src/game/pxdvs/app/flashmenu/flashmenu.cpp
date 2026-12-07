@@ -197,6 +197,9 @@ struct FlashMenu {
     inline void ResetSpriteDisplay(u32 sprite, u32 d);
     inline void ResetDisplays();
     inline void AdvanceFrame();
+    inline void ResetPlayback();
+    inline void ParseMovie(u8* p);
+    void SetSpriteFrameCount(u32 sprite, u16 count) { sprites[sprite].frames = count; }
 
     inline void runTags(u32 frameNo);
     inline u8* fixup(u8*& p, u8* base) {
@@ -420,95 +423,124 @@ void FlashMenu::Update() {
 }
 #pragma pop
 
-s32 FlashMenu::Init(void* d, u32 arg) {
-    u16 nDepth;
-    FlashHeader* hdr;
-    u8* p;
-    s32 i;
+inline void FlashMenu::ResetPlayback() {
+    FlashHeader* hdr = (FlashHeader*)data;
     u16 nChars;
-    s32 depthBytes;
-    GSgfxLayer* layer = (GSgfxLayer*)GSgfxLayerFindByID(7);
-    int j;
-    userArg = arg;
-    GSprimSetup2DRender(layer);
-    GSprimSetBlendMode(1);
-    dict = (CharEntry*)GSmemAlloc(GC_SIZE(200 * sizeof(CharEntry), 200 * 8));
-    if (AT(u16, d, 0x18) == 0) {
-        AT(u16, d, 0x18) = 0x28;
-        nChars = 0x28;
-    } else {
-        nChars = AT(u16, d, 0x18);
-    }
-    if (AT(u16, d, 0x1A) == 0) {
-        AT(u16, d, 0x1A) = 0x28;
-        nDepth = 0x28;
-    } else {
-        nDepth = AT(u16, d, 0x1A);
-    }
-    sprites = (SpriteTab*)GSmemAlloc(GC_SIZE(((nChars * sizeof(SpriteTab)) + 0x1F) & 0xFFFFFFE0, ((nChars * 8) + 0x1F) & 0xFFFFFFE0));
-    s32 cnt = nChars;
-    depthBytes = cnt;
-    depthBytes *= 2;
-    for (i = 0; i < cnt; i++) {
-        sprites[i].depth = 0;
-        sprites[i].depth = (DepthEntry*)new u8[GC_SIZE(FL_DEPTH_BYTES(nDepth), nDepth << 6)];
-        for (j = 0; j < nDepth; j++) {
-            sprites[i].depth[j].names = 0;
-            sprites[i].depth[j].names = (u16*)new u8[depthBytes];
-        }
-    }
-    depth = (DepthEntry*)GSmemAlloc(GC_SIZE(((FL_DEPTH_BYTES((u16)nDepth)) + 0x1F) & 0xFFFFFFE0, (((u16)nDepth << 6) + 0x1F) & 0xFFFFFFE0));
-    for (j = 0; j < nDepth; j++) {
-        int j_c = j;
-        depth[j_c].names = 0;
-        depth[j_c].names = (u16*)new u8[depthBytes];
-    }
-    labels = 0;
-    pos = 0x30;
-    frame = 0;
-    relocate = 0;
-    for (i = 0; i < nChars; i++) sprites[i].frames = 0;
-    startPos = pos;
-    data = (u8*)d;
-    hdr = (FlashHeader*)data;
-    p = (u8*)hdr + pos;
+    u16 nDepth;
+
+    curTime = 0;
+    fps = 0.0f;
+
+    for (nDepth = 0; nDepth < hdr->numDepth; nDepth++)
+        for (nChars = 0; nChars < hdr->numChars; nChars++)
+            depth[nDepth].names[nChars] = 0;
+}
+
+inline void FlashMenu::ParseMovie(u8* p) {
+    s32 i;
     inSprite = 0;
     frame = 0;
     relocate = 1;
+
     for (i = 0; i < 30; i++) {
         tex[i].id = 0;
         tex[i].tex = 0;
     }
+
     InitDataPointer();
-    hdr = (FlashHeader*)data;
-    curTime = 0;
-    fps = 0.0f;
-    for (nDepth = 0; nDepth < hdr->numDepth; nDepth++) {
-        for (nChars = 0; nChars < hdr->numChars; nChars++) {
-            depth[nDepth].names[nChars] = 0;
-        }
-    }
-    while (1) {
+    ResetPlayback();
+
+    while (true) {
+        u32 tag = AT(u32, p, 0);
+        u32 len = AT(u32, p, 4);
         FlTagName* t = _fltagnametable;
-        for (;;) {
-            if (t->id == (s32)AT(u32, p, 0) || t->id < 0) break;
+        while (true) {
+            if (t->id == (s32)tag)
+                break;
+            if (t->id < 0)
+                break;
             t++;
         }
-        if (ParseTag(AT(u32, p, 0), AT(u32, p, 4), true, false, true) == 0) {
-            p = data + pos;
-            continue;
+        if (ParseTag(tag, len, true, false, true))
+            break;
+        p = data + pos;
+    }
+}
+
+s32 FlashMenu::Init(void* d, u32 arg) {
+    s32 cnt;
+    FlashHeader* hdr = (FlashHeader*)d;
+    FlashHeader* fh;
+    s32 depthCnt;
+    GSgfxLayer* layer;
+    u16 nChars;
+    s32 i;
+    s32 j;
+    u16 nDepth;
+    s32 fr;
+
+    layer = (GSgfxLayer*)GSgfxLayerFindByID(7);
+    userArg = arg;
+    GSprimSetup2DRender(layer);
+    GSprimSetBlendMode(1);
+
+    dict = (CharEntry*)GSmemAlloc(GC_SIZE(200 * sizeof(CharEntry), 200 * 8));
+
+    if (hdr->numChars == 0) {
+        hdr->numChars = 0x28;
+        nChars = 0x28;
+    } else {
+        nChars = hdr->numChars;
+    }
+
+    if (hdr->numDepth == 0) {
+        hdr->numDepth = 0x28;
+        nDepth = 0x28;
+    } else {
+        nDepth = hdr->numDepth;
+    }
+
+    cnt = nChars;
+    sprites = (SpriteTab*)GSmemAlloc(GC_SIZE((cnt * sizeof(SpriteTab) + 31) & ~31, (cnt * 8 + 31) & ~31));
+    for (i = 0; i < nChars; i++) {
+        sprites[i].depth = 0;
+        sprites[i].depth = new DepthEntry[nDepth];
+        for (j = 0; j < nDepth; j++) {
+            sprites[i].depth[j].names = 0;
+            sprites[i].depth[j].names = new u16[nChars];
         }
-        break;
     }
-    if (relocate != 0 && AT(void*, hdr, 0x14) == 0) {
-        AT(void*, hdr, 0x14) = data;
+
+    depthCnt = nDepth;
+    depth = (DepthEntry*)GSmemAlloc(GC_SIZE((FL_DEPTH_BYTES(depthCnt) + 31) & ~31, ((depthCnt << 6) + 31) & ~31));
+    for (j = 0; j < nDepth; j++) {
+        depth[j].names = 0;
+        depth[j].names = new u16[nChars];
     }
-    s32 fr = frame;
+
+    labels = 0;
+    pos = 0x30;
+    frame = 0;
+    relocate = 0;
+
+    for (i = 0; i < cnt; i++)
+        SetSpriteFrameCount(i, 0);
+
+    startPos = pos;
+    data = (u8*)hdr;
+    fh = (FlashHeader*)data;
+    ParseMovie((u8*)fh + pos);
+
+    if (relocate && AT(void*, fh, 0x14) == 0)
+        AT(void*, fh, 0x14) = data;
+
+    fr = frame;
     loopStart = 0;
     loopEnd = fr - 1;
     loopFlag = 0;
     stopFlag = 0;
-    return totalFrames = fr;
+    totalFrames = fr;
+    return fr;
 }
 
 void FlashMenu::Release() {

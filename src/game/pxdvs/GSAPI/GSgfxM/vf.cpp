@@ -317,9 +317,10 @@ static inline void vfUpdate(GSgfxVF* vf) {
     u8 i;
     u8 j;
 
-    vf->textureCount = vf->colorCount = i = 0;
+    vf->colorCount = 0;
+    vf->textureCount = 0;
     vf->flags &= ~8;
-    for (; i < 2; i++) {
+    for (i = 0; i < 2; i++) {
         if (vfFindAttr(vf, i + 0xB) == NULL) {
             break;
         }
@@ -378,26 +379,24 @@ void GSgfxVFRemoveElement(void* p, s32 type) {
 extern "C" {
 extern "C" {
 static inline GSgfxVFComp* vfFindCompInsertPos(GSgfxVF* vf, u32 idx) {
-    s32* p = &_vfElemTable[idx];
+    GSgfxVFComp* prev;
     while (idx != 0) {
-        GSgfxVFComp* c;
         idx--;
-        c = vfFindComp(vf, *--p);
-        if (c != NULL) {
-            return c + 1;
+        prev = vfFindComp(vf, _vfElemTable[idx]);
+        if (prev != NULL) {
+            return prev + 1;
         }
     }
     return NULL;
 }
 
 static inline GSgfxVFAttr* vfFindAttrInsertPos(GSgfxVF* vf, u32 idx) {
-    s32* p = &_vfElemTable[idx];
+    GSgfxVFAttr* prev;
     while (idx != 0) {
-        GSgfxVFAttr* a;
         idx--;
-        a = vfFindAttr(vf, *--p);
-        if (a != NULL) {
-            return a + 1;
+        prev = vfFindAttr(vf, _vfElemTable[idx]);
+        if (prev != NULL) {
+            return prev + 1;
         }
     }
     return NULL;

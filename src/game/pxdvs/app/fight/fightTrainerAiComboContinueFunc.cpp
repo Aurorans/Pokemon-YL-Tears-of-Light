@@ -36,6 +36,17 @@ FightOutPokemon* getFightPokemonPtr__15FightOutPokemonFv(FightOutPokemon*);
 }
 
 extern "C" {
+#ifndef __MWERKS__
+static inline u8 aiPickTied(const u8* buf, u32 rnd, u32 n, u32 limit) {
+    u32 i;
+    if (n == 0 || n > 0x40) {
+        return 0;
+    }
+    i = buf[GC_MODS(rnd, n)];
+    return i < limit ? (u8)i : 0;
+}
+#endif
+
 s8 _getWazaMaxValueIndex__FPUcPsUsUc(u8 *arg0, s16 *arg1, u16 arg2, u8 arg3);
 
 s32 fightAiCombo_Batontatti_Zikoanzi_Continue(FIGHT_TRAINER* t, FightOutPokemon* p)
@@ -294,7 +305,11 @@ s8 _getWazaMaxValueIndex__FPUcPsUsUc(u8* value, s16* slot, u16 count, u8 min)
             n++;
         }
     }
+#ifdef __MWERKS__
     pick = buf[GC_MODS(HSD_Rand(), n)];
+#else
+    pick = (best > min) ? aiPickTied(buf, HSD_Rand(), n, count) : 0;
+#endif
     result = -1;
     if (best > min) {
         result = pick;

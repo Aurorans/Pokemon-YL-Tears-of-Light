@@ -20,8 +20,8 @@ typedef s32 M2C_UNK; typedef s8 M2C_UNK8; typedef s16 M2C_UNK16; typedef s32 M2C
 #include <dolphin/os.h>
 #endif
 #ifdef __MWERKS__
-enum OSError { OSError_draft_dummy };
-enum OSErrorHandler { OSErrorHandler_draft_dummy };
+typedef u16 OSError;
+typedef void (*OSErrorHandler)(OSError error, struct OSContext* context, ...);
 #endif
 
 

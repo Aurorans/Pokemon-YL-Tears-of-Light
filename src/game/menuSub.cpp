@@ -6,6 +6,7 @@
 #ifndef __MWERKS__
 #include <string.h>
 #endif
+#include <dolphin/gx/GXStruct.h>
 #include <dolphin/gx/GXVert.h>
 
 #pragma peephole off
@@ -688,49 +689,29 @@ void menuSubDrawTriangle(s32 layer, s32 x0, s32 y0, s32 x1, s32 y1, s32 x2, s32 
     }
 }
 
-void menuSubDrawTile(s32 layer, s32 x, s32 y, s32 w, s32 h, u8* color) {
+void menuSubDrawTile(s32 layer, s32 x, s32 y, s32 w, s32 h, GXColor color) {
     GSgfxLayer* gfx = GSgfxLayerFindByID(layer);
-    u8 r;
-    u8 g;
-    u8 b;
-    u8 a;
-
-    if (gfx != 0) {
-        (*(u32*)&gfx->unk1998) = 0x98;
-        gfx->setRenderStateAndSelect(GSgfxVFBuildTemp(0, 3, 0, 0, 1, 5, 0, 0, 0));
-        w += x;
-        h += y;
-        gfx->beginSurface(4);
-        GXWGFifo.s16 = x;
-        r = color[0];
-        GXWGFifo.s16 = y;
-        g = color[1];
-        GXWGFifo.u8 = r;
-        b = color[2];
-        GXWGFifo.u8 = g;
-        a = color[3];
-        GXWGFifo.u8 = b;
-        GXWGFifo.u8 = a;
-        GXWGFifo.s16 = w;
-        GXWGFifo.s16 = y;
-        GXWGFifo.u8 = r;
-        GXWGFifo.u8 = g;
-        GXWGFifo.u8 = b;
-        GXWGFifo.u8 = a;
-        GXWGFifo.s16 = x;
-        GXWGFifo.s16 = h;
-        GXWGFifo.u8 = r;
-        GXWGFifo.u8 = g;
-        GXWGFifo.u8 = b;
-        GXWGFifo.u8 = a;
-        GXWGFifo.s16 = w;
-        GXWGFifo.s16 = h;
-        GXWGFifo.u8 = r;
-        GXWGFifo.u8 = g;
-        GXWGFifo.u8 = b;
-        GXWGFifo.u8 = a;
-        gfx->endSurface();
+    if (gfx == 0) {
+        return;
     }
+    (*(u32*)&gfx->unk1998) = 0x98;
+    gfx->setRenderStateAndSelect(GSgfxVFBuildTemp(0, 3, 0, 0, 1, 5, 0, 0, 0));
+    w += x;
+    h += y;
+    gfx->beginSurface(4);
+    GXWGFifo.s16 = (s16)x;
+    GXWGFifo.s16 = (s16)y;
+    GXColor4u8(color.r, color.g, color.b, color.a);
+    GXWGFifo.s16 = (s16)w;
+    GXWGFifo.s16 = (s16)y;
+    GXColor4u8(color.r, color.g, color.b, color.a);
+    GXWGFifo.s16 = (s16)x;
+    GXWGFifo.s16 = (s16)h;
+    GXColor4u8(color.r, color.g, color.b, color.a);
+    GXWGFifo.s16 = (s16)w;
+    GXWGFifo.s16 = (s16)h;
+    GXColor4u8(color.r, color.g, color.b, color.a);
+    gfx->endSurface();
 }
 
 void menuSubDrawSimpleWindow(s32 layer, s32 x, s32 y, s32 w, s32 h) {

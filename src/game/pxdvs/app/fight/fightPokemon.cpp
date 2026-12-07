@@ -806,9 +806,17 @@ void fightOutPokemonModosuEffect(FightOutPokemon* fop, u8 mode) {
     }
 }
 
+#ifndef __MWERKS__
+extern "C" GCuptr pcThrowActor(void* trainer, void* fo, u32 kind, GCuptr def, int first, int last);
+#endif
 void fightOutPokemonDasuEffect(FightTrainer* trainer, FightOutPokemon* fop, u8 mode) {
     WazaSequence* waza;
+#ifndef __MWERKS__
+    Sequence* trainerSeq = (Sequence*)pcThrowActor((void*)trainer, (void*)fop, 3,
+                                                   (GCuptr)fightTrainer_GetSequencePtr(trainer), mode == 0, mode == 5);
+#else
     Sequence* trainerSeq = fightTrainer_GetSequencePtr(trainer);
+#endif
     Sequence* seq = fightOutPokemon_GetSequencePtr(fop);
     if (seq == 0) {
         return;
@@ -818,7 +826,11 @@ void fightOutPokemonDasuEffect(FightTrainer* trainer, FightOutPokemon* fop, u8 m
     u8 ball = pokemon_GetCatchBallId(p);
     u32 openWzx = itemBallDB_GetOpenWzxDataId(ball);
     u32 outWzx = itemBallDB_GetOutWzxDataId(ball);
+#ifndef __MWERKS__
+    ModelSequence* model = (ModelSequence*)trainerSeq;
+#else
     ModelSequence* model = (ModelSequence*)fightTrainer_GetSequencePtr(trainer);
+#endif
     Sequence* mySeq = fightOutPokemon_GetSequencePtr(fop);
     if (mode == 0) {
         Sequence_LoadWaza(trainerSeq, openWzx, 4, 0);
